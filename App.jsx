@@ -1,8 +1,5 @@
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import DashboardLayout from './src/layouts/DashboardLayout';
@@ -11,18 +8,12 @@ import SigninPage from './src/screens/SigninPage';
 
 const Stack = createNativeStackNavigator();
 
-// Keep the splash screen visible while we fetch resources
-SplashScreen.preventAutoHideAsync();
-
 function RootNavigator() {
   const { isAuthenticated, loading } = useAuth();
 
+  // Show nothing while loading auth state
   if (loading) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8fafc' }}>
-        <ActivityIndicator size="large" color="#2563eb" />
-      </View>
-    );
+    return null;
   }
 
   return (
@@ -38,23 +29,51 @@ function RootNavigator() {
           <Stack.Screen
             name="Signin"
             component={SigninPage}
-            options={{ animationEnabled: false }}
+            options={{ 
+              animationEnabled: false,
+              gestureEnabled: false,
+            }}
           />
         </Stack.Group>
       ) : (
         <>
+          {/* Main dashboard stack */}
           <Stack.Group screenOptions={{ animationEnabled: false }}>
             <Stack.Screen
               name="Dashboard"
               component={DashboardLayout}
-              options={{ animationEnabled: false }}
+              options={{ 
+                animationEnabled: false,
+                gestureEnabled: false,
+              }}
             />
           </Stack.Group>
-          <Stack.Group screenOptions={{ presentation: 'modal', animationEnabled: true }}>
+
+          {/* Modal screens - separate group */}
+          <Stack.Group 
+            screenOptions={{ 
+              presentation: 'modal',
+              animationEnabled: true,
+              headerShown: true,
+              headerStyle: {
+                backgroundColor: '#f8fafc',
+                elevation: 0,
+                shadowOpacity: 0,
+              },
+              headerTitleStyle: {
+                fontSize: 18,
+                fontWeight: '600',
+                color: '#0f172a',
+              },
+              headerTintColor: '#2563eb',
+              headerBackTitleVisible: false,
+            }}
+          >
             <Stack.Screen
               name="ProfilePage"
               component={ProfilePage}
               options={{
+                title: 'Profile',
                 animationEnabled: true,
                 presentation: 'modal',
               }}
@@ -67,37 +86,6 @@ function RootNavigator() {
 }
 
 export default function App() {
-  const [appReady, setAppReady] = useState(false);
-
-  useEffect(() => {
-    // Initialize app and hide splash screen
-    const prepare = async () => {
-      try {
-        // Simulate initialization (API calls, auth check, etc.)
-        // Add any async initialization logic here
-        // await checkAuthentication();
-        // await loadInitialData();
-
-        // Show splash for minimum 2.5 seconds for better UX
-        await new Promise(resolve => setTimeout(resolve, 2500));
-      } catch (e) {
-        console.warn('Error during app initialization:', e);
-      } finally {
-        // Hide splash screen and show app
-        await SplashScreen.hideAsync();
-        setAppReady(true);
-      }
-    };
-
-    prepare();
-  }, []);
-
-  // Show splash screen while loading
-  if (!appReady) {
-    return null; // Return null to keep native splash visible
-  }
-
-  // After splash, show main app
   return (
     <AuthProvider>
       <NavigationContainer>

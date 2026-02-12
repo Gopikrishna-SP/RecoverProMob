@@ -23,6 +23,22 @@ export default function ProfilePage({ navigation }) {
     fetchProfile();
   }, [apiClient]);
 
+  // Setup header with close button for modal
+  useEffect(() => {
+    if (navigation) {
+      navigation.setOptions({
+        headerLeft: () => (
+          <TouchableOpacity 
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <MaterialCommunityIcons name="close" size={24} color="#2563eb" />
+          </TouchableOpacity>
+        ),
+      });
+    }
+  }, [navigation]);
+
   const fetchProfile = async () => {
     try {
       setLoading(true);
@@ -262,19 +278,6 @@ export default function ProfilePage({ navigation }) {
           </View>
         )}
 
-        {/* Location Card */}
-        {profile?.location && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="map-marker" size={18} color="#2563eb" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Location</Text>
-                <Text style={styles.infoValue}>{profile.location}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
         {/* Organization Card */}
         {profile?.organization && (
           <View style={styles.infoCard}>
@@ -288,13 +291,26 @@ export default function ProfilePage({ navigation }) {
           </View>
         )}
 
+        {/* Location Card */}
+        {profile?.location && (
+          <View style={styles.infoCard}>
+            <View style={styles.infoRow}>
+              <MaterialCommunityIcons name="map-marker" size={18} color="#2563eb" />
+              <View style={styles.infoContent}>
+                <Text style={styles.infoLabel}>Location</Text>
+                <Text style={styles.infoValue}>{profile.location}</Text>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Bank Name Card */}
         {profile?.bankName && (
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
               <MaterialCommunityIcons name="bank" size={18} color="#2563eb" />
               <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Bank</Text>
+                <Text style={styles.infoLabel}>Bank Name</Text>
                 <Text style={styles.infoValue}>{profile.bankName}</Text>
               </View>
             </View>
@@ -307,25 +323,14 @@ export default function ProfilePage({ navigation }) {
             <View style={styles.infoRow}>
               <MaterialCommunityIcons name="store" size={18} color="#2563eb" />
               <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Vendor</Text>
+                <Text style={styles.infoLabel}>Vendor Name</Text>
                 <Text style={styles.infoValue}>{profile.vendorName}</Text>
               </View>
             </View>
           </View>
         )}
 
-        {/* User ID Card */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <MaterialCommunityIcons name="shield-account" size={18} color="#2563eb" />
-            <View style={styles.infoContent}>
-              <Text style={styles.infoLabel}>User ID</Text>
-              <Text style={styles.infoValue}>{profile?.id || 'N/A'}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Member Since Card */}
+        {/* Member Since */}
         {profile?.createdAt && (
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
@@ -333,18 +338,14 @@ export default function ProfilePage({ navigation }) {
               <View style={styles.infoContent}>
                 <Text style={styles.infoLabel}>Member Since</Text>
                 <Text style={styles.infoValue}>
-                  {new Date(profile.createdAt).toLocaleDateString('en-IN', {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                  })}
+                  {new Date(profile.createdAt).toLocaleDateString()}
                 </Text>
               </View>
             </View>
           </View>
         )}
 
-        {/* Account Status Card */}
+        {/* Account Status */}
         <View style={styles.infoCard}>
           <View style={styles.infoRow}>
             <MaterialCommunityIcons 

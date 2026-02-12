@@ -6,8 +6,10 @@ import {
     Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { fieldExecutiveService, visitLogService } from '../context/Api';
+import AsyncStorage from '@react-native-async-storage/async-storage';   
 
 const { width } = Dimensions.get('window');
 
@@ -123,6 +125,8 @@ export default function StartVisit({ allocation, onBack }) {
         fieldUpdateFeedback: '',
     });
 
+    const photoRef = useRef(null);
+
     useEffect(() => {
         if (screen === 'addresses') {
             fetchAddresses();
@@ -130,21 +134,29 @@ export default function StartVisit({ allocation, onBack }) {
     }, [screen]);
 
     useEffect(() => {
-        if (!customerPhoto && photoRef.current) {
+        // Restore photo from ref if component re-mounted
+        if (photoRef.current && !customerPhoto) {
             setCustomerPhoto(photoRef.current);
         }
-    }, []);
+    }, [customerPhoto]);
 
 
     useEffect(() => {
         const subscription = AppState.addEventListener('change', (state) => {
-            if (state === 'active' && ignoreNextResume.current) {
-                // 🔥 swallow the resume caused by camera
-                ignoreNextResume.current = false;
+            // Properly handle app state changes from camera
+            if (state === 'active') {
+                if (ignoreNextResume.current) {
+                    // Swallow the resume caused by camera
+                    ignoreNextResume.current = false;
+                }
             }
         });
 
-        return () => subscription.remove();
+        return () => {
+            if (subscription) {
+                subscription.remove();
+            }
+        };
     }, []);
 
 
@@ -184,48 +196,94 @@ export default function StartVisit({ allocation, onBack }) {
         Linking.openURL(url).catch(() => Alert.alert('Error', 'Could not open Google Maps'));
     };
 
-    const photoRef = useRef(null);
+    // Prevent unwanted navigation while photo is being captured
+    useFocusEffect(
+        React.useCallback(() => {
+            let isMounted = true;
+
+            return () => {
+                isMounted = false;
+                // Component is unfocused
+                if (ignoreNextResume.current) {
+                    ignoreNextResume.current = false;
+                }
+            };
+        }, [])
+    );
 
 
     const handlePickPhoto = async () => {
         try {
+            // Request camera permissions
             const { status } = await ImagePicker.requestCameraPermissionsAsync();
+            
             if (status !== 'granted') {
-                Alert.alert('Permission required', 'Camera permission is needed');
+                Alert.alert('Permission Denied', 'Camera permission is required to take photos');
                 return;
             }
 
-            ignoreNextResume.current = true;  // 🔥 ADD THIS LINE
-
-
+            // Mark that we're opening camera
             ignoreNextResume.current = true;
 
-            const result = await ImagePicker.launchCameraAsync({
+            try {
+                const result = await ImagePicker.launchCameraAsync({
+                    mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                    quality: 0.8,
+                    allowsEditing: false,
+                    aspect: [4, 3],
+                    exif: false, // Don't include EXIF data to reduce file size
+                });
 
-                quality: 0.8,
-                allowsEditing: false,
-            });
+                // User cancelled
+                if (result.canceled) {
+                    ignoreNextResume.current = false;
+                    return;
+                }
 
-            if (result.canceled) return;
+                // Handle results safely
+                if (!result.assets || result.assets.length === 0) {
+                    ignoreNextResume.current = false;
+                    setError('No photo was captured');
+                    return;
+                }
 
-            const asset = result.assets[0];
+                const asset = result.assets[0];
 
-            const photoObj = {
-                uri: asset.uri,
-                fileName: 'visit-photo.jpg',
-                type: 'image/jpeg',
-            };
+                // Validate asset
+                if (!asset.uri) {
+                    ignoreNextResume.current = false;
+                    setError('Invalid photo data');
+                    return;
+                }
 
-            // 🔥 SAVE TO REF FIRST (prevents reset)
-            photoRef.current = photoObj;
+                const photoObj = {
+                    uri: asset.uri,
+                    fileName: 'visit-photo.jpg',
+                    type: 'image/jpeg',
+                    width: asset.width,
+                    height: asset.height,
+                };
 
-            // 🔥 THEN update state
-            setCustomerPhoto(photoObj);
+                // Store in ref
+                photoRef.current = photoObj;
 
-            setError(null);
+                // Update state
+                setCustomerPhoto(photoObj);
+                setError(null);
+
+                // Reset flag after successful capture
+                ignoreNextResume.current = false;
+
+                console.log('Photo captured successfully:', photoObj.uri);
+            } catch (cameraError) {
+                console.error('Camera launch error:', cameraError);
+                ignoreNextResume.current = false;
+                setError(`Camera error: ${cameraError.message}`);
+            }
         } catch (err) {
-            console.error('Camera error:', err);
-            setError('Failed to open camera');
+            console.error('Photo picker error:', err);
+            ignoreNextResume.current = false;
+            setError(`Failed to access camera: ${err.message}`);
         }
     };
 
@@ -323,6 +381,7 @@ export default function StartVisit({ allocation, onBack }) {
                 });
 
             }
+            const API_BASE_URL = 'https://spectacular-light-production-e117.up.railway.app/api';
 
             const submitResponse = await fetch(`${API_BASE_URL}/visit-logs`, {
                 method: 'POST',

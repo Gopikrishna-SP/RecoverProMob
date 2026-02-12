@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 
 export default function BottomNav({ currentPage, onPageChange }) {
   const { user } = useAuth();
-  const navigation = useNavigation();  // ✅ Use the hook properly
+  const navigation = useNavigation();
 
   const hasRole = (requiredRoles) => {
     if (!requiredRoles) return true;
@@ -55,12 +55,17 @@ export default function BottomNav({ currentPage, onPageChange }) {
   });
 
   const handleNavPress = (itemId) => {
-    if (itemId === 'Profile') {
-      // ✅ Use navigation hook to open modal
-      navigation.navigate('ProfilePage');
-    } else {
-      // Other pages use onPageChange callback
-      onPageChange(itemId);
+    try {
+      if (itemId === 'Profile') {
+        // Navigate to ProfilePage modal with error handling
+        navigation.navigate('ProfilePage');
+        console.log('✅ Navigating to ProfilePage');
+      } else {
+        // Other pages use onPageChange callback
+        onPageChange(itemId);
+      }
+    } catch (error) {
+      console.error('❌ Navigation error:', error);
     }
   };
 
@@ -71,6 +76,7 @@ export default function BottomNav({ currentPage, onPageChange }) {
           key={item.id}
           style={[styles.navItem, currentPage === item.id && styles.activeNavItem]}
           onPress={() => handleNavPress(item.id)}
+          activeOpacity={0.7}
         >
           <Icon
             name={item.icon}
