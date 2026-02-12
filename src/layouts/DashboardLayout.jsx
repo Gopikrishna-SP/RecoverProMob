@@ -14,6 +14,7 @@ import VisitPage from '../screens/VisitPage';
 import NotificationPage from '../screens/NotificationPage';
 import UploadAllocation from '../screens/UploadAllocation';
 import DashboardRouter from '../dashboards/DashboardRouter';
+import { Image } from 'react-native';
 
 export default function DashboardLayout() {
   const { user, loading } = useAuth();
@@ -53,7 +54,7 @@ export default function DashboardLayout() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       {/* Top Bar with Logo, Alerts, and Profile */}
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 8) }]}>
-        <Logo size={28} showText={true} />
+        <Image source={require('../../assets/images/logo.png')} style={{ height: 60, width: 120, resizeMode: 'contain' }} />
         <View style={styles.topBarRight}>
           <TouchableOpacity
             style={styles.alertButton}
@@ -90,6 +91,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 12,
+    paddingBottom: 6,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',

@@ -15,6 +15,7 @@ import {
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import Logo from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
+import { Image } from 'react-native';
 
 export default function SigninPage() {
   const [email, setEmail] = useState('');
@@ -151,7 +152,7 @@ export default function SigninPage() {
       >
         <View style={styles.logoSection}>
           <View style={styles.logoBox}>
-            <Logo size={36} showText={true} />
+            <Image source={require('../../assets/images/log.png')} style={styles.logoImage} />
           </View>
         </View>
 
@@ -266,17 +267,7 @@ export default function SigninPage() {
             <Text style={styles.footerLink}>Contact your administrator</Text>
           </Text>
 
-          {/* Dev: Clear Cache Button (for testing) */}
-          {__DEV__ && (
-            <TouchableOpacity
-              style={styles.devButton}
-              onPress={handleClearCache}
-              disabled={loading}
-            >
-              <Icon name="restart" size={14} color="#f97316" />
-              <Text style={styles.devButtonText}>Clear Cache (Dev Only)</Text>
-            </TouchableOpacity>
-          )}
+          
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -286,24 +277,28 @@ export default function SigninPage() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#ffffff',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: 20,
   },
+  logoImage:{
+   height: 200, width: 400, resizeMode: 'contain',
+  },
   logoSection: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 40,
   },
   logoBox: {
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
+    marginTop: -60,
     marginRight: 10,
+    
   },
   card: {
     backgroundColor: '#fff',
@@ -313,14 +308,15 @@ const styles = StyleSheet.create({
     borderColor: '#e5e7eb',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 5,
+    paddingVertical: 32,
   },
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#64748b',
     marginBottom: 8,
   },
   subtitle: {
@@ -426,24 +422,6 @@ const styles = StyleSheet.create({
   },
   footerLink: {
     color: '#2563eb',
-    fontWeight: '600',
-  },
-  devButton: {
-    marginTop: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: '#fff8e1',
-    borderWidth: 1,
-    borderColor: '#fcd34d',
-    borderRadius: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  devButtonText: {
-    fontSize: 12,
-    color: '#f97316',
     fontWeight: '600',
   },
 });
