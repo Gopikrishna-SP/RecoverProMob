@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   FlatList,
   Alert,
+  TextInput,
+  Image,
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
@@ -15,29 +17,35 @@ import StartVisit from '../screens/StartVisit';
 
 export default function FEDashboard() {
   const { apiClient } = useAuth();
-  const [currentPage, setCurrentPage] = useState('dashboard'); // 'dashboard' | 'visit'
+  const [currentPage, setCurrentPage] = useState('dashboard');
   const [selectedAllocation, setSelectedAllocation] = useState(null);
   const [stats, setStats] = useState({
     totalCases: 0,
     completedVisits: 0,
-    pendingCases: 0,
-    inProgress: 0,
   });
   const [cases, setCases] = useState([]);
+  const [filteredCases, setFilteredCases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     fetchDashboardData();
   }, [apiClient]);
 
+  useEffect(() => {
+    handleSearch(searchQuery);
+  }, [searchQuery, cases]);
+
   const fetchDashboardData = async () => {
+    const casesRes = await apiClient.get('/fe/dashboard/cases');
+    console.log("DASHBOARD CASES RESPONSE:", casesRes.data);
+
     try {
       setLoading(true);
       setError(null);
 
-      // Fetch stats
       try {
         const statsRes = await apiClient.get('/fe/dashboard/stats');
         setStats(statsRes.data || stats);
@@ -45,10 +53,11 @@ export default function FEDashboard() {
         console.warn('Stats error:', err.message);
       }
 
-      // Fetch cases
       try {
         const casesRes = await apiClient.get('/fe/dashboard/cases');
-        setCases(Array.isArray(casesRes.data) ? casesRes.data : []);
+        const caseData = Array.isArray(casesRes.data) ? casesRes.data : [];
+        setCases(caseData);
+        setFilteredCases(caseData);
       } catch (err) {
         console.warn('Cases error:', err.message);
       }
@@ -59,6 +68,19 @@ export default function FEDashboard() {
       setLoading(false);
       console.error('Fetch error:', err.message);
     }
+  };
+
+  const handleSearch = (query) => {
+    const lower = query.toLowerCase();
+    const filtered = cases.filter((item) => {
+      return (
+        item.borrowerName?.toLowerCase().includes(lower) ||
+        item.caseId?.toLowerCase().includes(lower) ||
+        item.loanNumber?.toLowerCase().includes(lower) ||
+        item.phone?.toLowerCase().includes(lower)
+      );
+    });
+    setFilteredCases(filtered);
   };
 
   const handleRefresh = async () => {
@@ -113,28 +135,33 @@ export default function FEDashboard() {
     }
   };
 
-  // If on visit screen, show StartVisit component
   if (currentPage === 'visit' && selectedAllocation) {
     return <StartVisit allocation={selectedAllocation} onBack={handleBackToDashboard} />;
   }
 
-  const StatCard = ({ label, value, icon, color }) => (
-    <View style={[styles.statCard, { backgroundColor: color + '15' }]}>
-      <View style={styles.statCardTop}>
-        <View>
-          <Text style={styles.statLabel}>{label}</Text>
-          <Text style={styles.statValue}>{value}</Text>
+  const StatCard = ({ label, value, icon, color, image }) => (
+    <View style={styles.statCardContainer}>
+      {image ? (
+        <Image source={image} style={styles.statCardImage} />
+      ) : null}
+      <View style={[styles.statCard, { backgroundColor: color + '15' }]}>
+        <View style={styles.statCardTop}>
+          <View>
+            <Text style={styles.statLabel}>{label}</Text>
+            <Text style={styles.statValue}>{value}</Text>
+          </View>
         </View>
-      </View>
-      <View style={[styles.statIconBox, { backgroundColor: color }]}>
-        <Icon name={icon} size={28} color="#fff" />
+        {!image && (
+          <View style={[styles.statIconBox, { backgroundColor: color }]}>
+            <Icon name={icon} size={28} color="#fff" />
+          </View>
+        )}
       </View>
     </View>
   );
 
   const CaseCard = ({ item }) => (
     <View style={styles.caseCard}>
-      {/* Case Header */}
       <View style={styles.caseHeader}>
         <View style={styles.caseTitle}>
           <Text style={styles.caseName}>{item.borrowerName || 'N/A'}</Text>
@@ -142,18 +169,22 @@ export default function FEDashboard() {
             Case ID: {item.caseId || 'N/A'} | Loan: {item.loanNumber || 'N/A'}
           </Text>
         </View>
-        <View style={[styles.statusBadge, getStatusBadgeStyle(item.status)]}>
-          <Text style={[styles.statusText, { color: getStatusBadgeStyle(item.status).color }]}>
-            {getStatusLabel(item.status)}
-          </Text>
-        </View>
+        {(() => {
+          const statusStyle = getStatusBadgeStyle(item.status);
+          return (
+            <View style={[styles.statusBadge, statusStyle]}>
+              <Text style={[styles.statusText, { color: statusStyle.color }]}>
+                {getStatusLabel(item.status)}
+              </Text>
+            </View>
+          );
+        })()}
       </View>
 
-      {/* Case Details Grid */}
       <View style={styles.caseDetails}>
         <View style={styles.detailItem}>
           <View style={styles.detailIcon}>
-            <Icon name="file-document" size={16} color="#2563eb" />
+            <Icon name="file-document" size={16} color="#00A550" />
           </View>
           <View style={styles.detailContent}>
             <Text style={styles.detailLabel}>Loan Amount</Text>
@@ -163,7 +194,7 @@ export default function FEDashboard() {
 
         <View style={styles.detailItem}>
           <View style={styles.detailIcon}>
-            <Icon name="phone" size={16} color="#2563eb" />
+            <Icon name="phone" size={16} color="#00A550" />
           </View>
           <View style={styles.detailContent}>
             <Text style={styles.detailLabel}>Contact</Text>
@@ -173,7 +204,7 @@ export default function FEDashboard() {
 
         <View style={styles.detailItem}>
           <View style={styles.detailIcon}>
-            <Icon name="map-marker" size={16} color="#2563eb" />
+            <Icon name="map-marker" size={16} color="#00A550" />
           </View>
           <View style={styles.detailContent}>
             <Text style={styles.detailLabel}>Location</Text>
@@ -182,19 +213,20 @@ export default function FEDashboard() {
         </View>
       </View>
 
-      {/* Address */}
       <View style={styles.addressBox}>
-        <Icon name="map-marker" size={16} color="#2563eb" />
+        <Icon name="map-marker" size={16} color="#00A550" />
         <Text style={styles.addressText}>{item.address || 'No address'}</Text>
       </View>
 
-      {/* Actions */}
       <View style={styles.caseActions}>
-        <TouchableOpacity style={styles.actionPrimary} onPress={() => handleStartVisit(item)}>
-          <Icon name="play-circle" size={14} color="#fff" />
+        <TouchableOpacity
+          style={styles.actionPrimary}
+          activeOpacity={0.8}
+          onPress={() => handleStartVisit(item)}
+        >
+          <Icon name="play-circle" size={14} color="#fff" padding={4} />
           <Text style={styles.actionText}>Start Visit</Text>
         </TouchableOpacity>
-
       </View>
     </View>
   );
@@ -211,15 +243,6 @@ export default function FEDashboard() {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.content}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Here's what's happening</Text>
-          <Text style={styles.headerSubtitle}>
-            Manage assigned cases, schedule and track field visits, and access location details.
-          </Text>
-        </View>
-
-        {/* Error */}
         {error && (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{error}</Text>
@@ -229,62 +252,64 @@ export default function FEDashboard() {
           </View>
         )}
 
-        {/* Stats Grid - 2x2 */}
         <View style={styles.statsContainer}>
           <View style={styles.statsRow}>
             <View style={styles.statCardWrapper}>
               <StatCard
                 label="Total Cases"
                 value={stats.totalCases || 0}
-                icon="file-document"
-                color="#3b82f6"
+                image={require('../../assets/images/fe-dash-card-1.png')}
               />
             </View>
             <View style={styles.statCardWrapper}>
               <StatCard
                 label="Completed Visits"
                 value={stats.completedVisits || 0}
-                icon="check-circle"
-                color="#10b981"
-              />
-            </View>
-          </View>
-          <View style={styles.statsRow}>
-            <View style={styles.statCardWrapper}>
-              <StatCard
-                label="Pending Cases"
-                value={stats.pendingCases || 0}
-                icon="clock-outline"
-                color="#f97316"
-              />
-            </View>
-            <View style={styles.statCardWrapper}>
-              <StatCard
-                label="In Progress"
-                value={stats.inProgress || 0}
-                icon="navigation"
-                color="#a855f7"
+                image={require('../../assets/images/fe-dash-card-2.png')}
               />
             </View>
           </View>
         </View>
 
-        {/* Section Title */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Assigned Cases</Text>
-          <Text style={styles.sectionSubtitle}>Review and manage your assigned cases</Text>
+        <View style={styles.searchContainer}>
+          <Icon name="magnify" size={20} color="#94a3b8" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search by name, case ID, loan or phone"
+            placeholderTextColor="#94a3b8"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCorrect={false}
+            autoCapitalize="none"
+            editable={true}
+            selectTextOnFocus={false}
+            selectionColor="#00A550"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Icon name="close-circle" size={18} color="#94a3b8" />
+            </TouchableOpacity>
+          )}
+        </View>
 
-          {/* Cases List */}
-          {cases && cases.length > 0 ? (
+        <View style={styles.section}>
+          {filteredCases.length > 0 ? (
+            <Text style={styles.sectionSubtitle}>
+              {filteredCases.length} {filteredCases.length === 1 ? 'case' : 'cases'} to visit
+            </Text>
+          ) : null}
+
+          {filteredCases.length > 0 ? (
             <FlatList
-              data={cases}
-              keyExtractor={(item) => item.caseId?.toString() || Math.random().toString()}
+              data={filteredCases}
+              keyExtractor={(item, index) => item.id?.toString() || index.toString()}
               renderItem={({ item }) => <CaseCard item={item} />}
               scrollEnabled={false}
             />
           ) : (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyText}>No cases assigned yet.</Text>
+              <Icon name="briefcase-search" size={48} color="#cbd5e1" />
+              <Text style={styles.emptyText}>No cases available</Text>
             </View>
           )}
         </View>
@@ -294,254 +319,317 @@ export default function FEDashboard() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8fafc',
-  },
-  content: {
-    padding: 20,
-  },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#eef2f7',
   },
+
   loadingText: {
-    marginTop: 12,
-    fontSize: 14,
+    fontSize: 13,
     color: '#64748b',
+    marginTop: 8,
+    fontWeight: '500',
   },
-  header: {
-    marginBottom: 32,
+
+  container: {
+    flex: 1,
+    backgroundColor: '#eef2f7',
   },
-  headerTitle: {
-    fontSize: 28,
+
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 6,
+  },
+
+  statsContainer: {
+    marginBottom: 18,
+    backgroundColor: '#eef2f7',
+  },
+
+  statsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+
+  statCardWrapper: {
+    flex: 1,
+  },
+
+  statCardContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    paddingVertical: 16,
+    borderRadius: 14,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+
+  statCard: {
+    backgroundColor: '#ffffff',
+    flex: 1,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+  },
+
+  statCardTop: {
+    marginBottom: 0,
+  },
+
+  statCardImage: {
+    width: '45%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+
+  statLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+
+  statValue: {
+    fontSize: 26,
     fontWeight: '700',
     color: '#0f172a',
-    marginBottom: 8,
   },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#64748b',
-  },
-  errorBox: {
-    backgroundColor: '#fee2e2',
-    borderWidth: 1,
-    borderColor: '#fecaca',
+
+  statIconBox: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 30,
+    height: 30,
     borderRadius: 8,
-    padding: 12,
-    marginBottom: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
+
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 44,
+    borderWidth: 1,
+    borderColor: '#dbe2ea',
+    marginBottom: 14,
+  },
+
+  searchInput: {
+    flex: 1,
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#0f172a',
+    fontWeight: '500',
+  },
+
+  caseCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOpacity: 0.02,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+
+  caseHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 10,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+
+  caseTitle: {
+    flex: 1,
+  },
+
+  caseName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 2,
+  },
+
+  caseId: {
+    fontSize: 11,
+    color: '#94a3b8',
+    fontWeight: '500',
+  },
+
+  statusBadge: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+  },
+
+  statusText: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+
+  caseDetails: {
+    marginBottom: 12,
+  },
+
+  detailItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
+
+  detailIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  detailContent: {
+    flex: 1,
+  },
+
+  detailLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: '#94a3b8',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 2,
+  },
+
+  detailValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0f172a',
+  },
+
+  addressBox: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    marginBottom: 12,
+  },
+
+  addressText: {
+    fontSize: 12,
+    color: '#475569',
+    flex: 1,
+    lineHeight: 16,
+    fontWeight: '500',
+  },
+
+  caseActions: {
+    flexDirection: 'row',
+  },
+
+  actionPrimary: {
+    flex: 1,
+    backgroundColor: '#00A550',
+    paddingVertical: 12,
+    borderRadius: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#00A550',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+
+  actionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#ffffff',
+    letterSpacing: 0.5,
+    marginLeft: 6,
+  },
+
+  emptyCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    paddingVertical: 36,
+    paddingHorizontal: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+
+  emptyText: {
+    fontSize: 13,
+    color: '#94a3b8',
+    fontWeight: '600',
+    marginTop: 8,
+  },
+
+  errorBox: {
+    backgroundColor: '#fff1f2',
+    borderWidth: 1,
+    borderColor: '#fecdd3',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
+  },
+
   errorText: {
     color: '#dc2626',
-    fontSize: 13,
-    marginBottom: 8,
+    fontSize: 12,
+    marginBottom: 6,
+    fontWeight: '500',
   },
+
   retryBtn: {
     backgroundColor: '#2563eb',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
     borderRadius: 6,
     alignSelf: 'flex-start',
   },
+
   retryText: {
     color: '#fff',
     fontSize: 12,
     fontWeight: '600',
   },
-  statsContainer: {
-    marginBottom: 40,
-    gap: 12,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  statCardWrapper: {
-    flex: 1,
-    minHeight: 120,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 12,
-    padding: 16,
-    justifyContent: 'space-between',
-  },
-  statCardTop: {
-    marginBottom: 12,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748b',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
-  statValue: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  statIconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    alignSelf: 'flex-end',
-  },
+
   section: {
-    marginBottom: 32,
+    marginBottom: 20,
   },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#0f172a',
-    marginBottom: 4,
-  },
+
   sectionSubtitle: {
-    fontSize: 13,
-    color: '#64748b',
-    marginBottom: 16,
-  },
-  caseCard: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-  },
-  caseHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
-  caseTitle: {
-    flex: 1,
-  },
-  caseName: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: '#0f172a',
-    marginBottom: 4,
-  },
-  caseId: {
-    fontSize: 12,
-    color: '#64748b',
-  },
-  statusBadge: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  caseDetails: {
     marginBottom: 12,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-  },
-  detailItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 12,
-  },
-  detailIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: '#eff6ff',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  detailContent: {
-    flex: 1,
-  },
-  detailLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748b',
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  },
-  detailValue: {
-    fontSize: 14,
-    color: '#334155',
-    fontWeight: '500',
-  },
-  addressBox: {
-    backgroundColor: '#f8fafc',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-    flexDirection: 'row',
-    gap: 12,
-  },
-  addressText: {
-    fontSize: 13,
-    color: '#64748b',
-    flex: 1,
-    lineHeight: 20,
-  },
-  caseActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  actionPrimary: {
-    flex: 1,
-    backgroundColor: '#2563eb',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-  },
-  actionSecondary: {
-    flex: 1,
-    backgroundColor: '#eff6ff',
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-  },
-  actionText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  emptyCard: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 12,
-    paddingVertical: 40,
-    paddingHorizontal: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#94a3b8',
-    fontWeight: '500',
   },
 });

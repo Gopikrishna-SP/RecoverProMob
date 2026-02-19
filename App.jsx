@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import DashboardLayout from './src/layouts/DashboardLayout';
 import ProfilePage from './src/screens/ProfilePage';
+import NotificationPage from './src/screens/NotificationPage';
 import SigninPage from './src/screens/SigninPage';
 
 const Stack = createNativeStackNavigator();
@@ -74,6 +75,15 @@ function RootNavigator() {
               component={ProfilePage}
               options={{
                 title: 'Profile',
+                animationEnabled: true,
+                presentation: 'modal',
+              }}
+            />
+            <Stack.Screen
+              name="NotificationPage"
+              component={NotificationPage}
+              options={{
+                title: 'Notifications',
                 animationEnabled: true,
                 presentation: 'modal',
               }}

@@ -80,8 +80,8 @@ export default function BottomNav({ currentPage, onPageChange }) {
         >
           <Icon
             name={item.icon}
-            size={24}
-            color={currentPage === item.id ? '#2563eb' : '#64748b'}
+            size={currentPage === item.id ? 26 : 24}
+            color={currentPage === item.id ? '#111827' : '#a1a1aa'}
           />
           <Text
             style={[
@@ -96,36 +96,38 @@ export default function BottomNav({ currentPage, onPageChange }) {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    paddingHorizontal: 8,
-    justifyContent: 'space-between',
+    justifyContent: 'space-around',
     alignItems: 'center',
+    paddingTop: 12,
+    paddingBottom: 26,
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.04,
+    shadowRadius: 20,
+    elevation: 15,
   },
   navItem: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    flex: 1,
+    paddingVertical: 6,
   },
   activeNavItem: {
-    backgroundColor: '#eff6ff',
+    // no background
   },
   label: {
-    fontSize: 11,
-    color: '#334155',
-    marginTop: 4,
+    fontSize: 10,
+    marginTop: 6,
+    color: '#a1a1aa',
     fontWeight: '500',
+    letterSpacing: 0.5,
   },
   activeLabel: {
-    color: '#2563eb',
-    fontWeight: '600',
+    color: '#111827',
+    fontWeight: '700',
   },
 });

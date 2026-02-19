@@ -80,16 +80,17 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
     paddingVertical: 10,
+    paddingHorizontal: 5,
   },
   avatar: {
     width: 36,
     height: 36,
-    borderRadius: 20,
+    borderRadius: 18,
     backgroundColor: '#00A550',
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 8,
   },
   initials: {
     color: '#fff',
@@ -97,7 +98,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   info: {
-    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
   },
   name: {
     fontSize: 14,
@@ -108,5 +110,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748b',
     marginTop: 2,
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 10,
   },
 });

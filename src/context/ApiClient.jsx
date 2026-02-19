@@ -21,7 +21,7 @@ apiClient.interceptors.request.use(
   async (config) => {
     try {
       const token = await AsyncStorage.getItem('authToken');
-      
+
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
         console.log(`✅ Token attached | ${config.method?.toUpperCase()} ${config.url}`);
@@ -53,11 +53,14 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const message = error.response?.data?.message || error.message;
 
-    console.error(`❌ API Error [${status}]:`, {
-      url: config?.url,
-      method: config?.method?.toUpperCase(),
-      message: message,
-    });
+    // Suppress logging for logout endpoint errors
+    if (!config?.url?.includes('/logout')) {
+      console.error(`âŒ API Error [${status}]:`, {
+        url: config?.url,
+        method: config?.method?.toUpperCase(),
+        message: message,
+      });
+    }
 
     /**
      * Handle 401 Unauthorized
@@ -65,12 +68,12 @@ apiClient.interceptors.response.use(
      */
     if (status === 401) {
       console.warn('⚠️ Unauthorized (401) - Token rejected or expired');
-      
+
       try {
         // Clear invalid token
         await AsyncStorage.removeItem('authToken');
         console.log('✅ Token cleared from storage');
-        
+
         // Force re-authentication by clearing auth state
         // This will trigger navigation to SignIn in RootNavigator
         if (global.forceReauth) {
@@ -91,10 +94,13 @@ apiClient.interceptors.response.use(
     }
 
     /**
-     * Handle 500 Server Error
-     */
+         * Handle 500 Server Error
+         */
     if (status === 500) {
-      console.error('❌ Server Error (500) - Backend issue');
+      // Suppress 500 errors for logout endpoint
+      if (!config?.url?.includes('/logout')) {
+        console.error('❌ Server Error (500) - Backend issue');
+      }
     }
 
     /**
@@ -104,7 +110,7 @@ apiClient.interceptors.response.use(
       console.error('❌ Network Error - Backend unreachable');
       console.error('   Backend URL:', API_BASE_URL);
       console.error('   Make sure backend is running');
-      
+
       // Create custom error for network issues
       error.message = 'Network error: Cannot reach backend at ' + API_BASE_URL + '. Check connection and ensure backend is running.';
     }

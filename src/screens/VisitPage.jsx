@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,345 +9,805 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Platform,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { visitLogService } from '../context/Api';
 
+// Try to load XLSX library for Excel export
+let XLSX = null;
+try {
+  XLSX = require('xlsx');
+} catch (e) {
+  console.warn('XLSX library not available - Excel export disabled');
+}
+
+// Try to load file system for native
+let FileSystem = null;
+let Sharing = null;
+try {
+  FileSystem = require('expo-file-system/legacy');
+  Sharing = require('expo-sharing');
+} catch (e) {
+  console.warn('Expo file system not available');
+}
+
+// ============================================================================
+// CONSTANTS
+// ============================================================================
+const ITEMS_PER_PAGE = 10;
+
+const ALL_COLUMNS = [
+  'id', 'allocationId', 'loanNumber', 'segment', 'product', 'state', 'branch', 'location',
+  'customerName', 'posInCr', 'emi', 'bkt', 'disp', 'contactability', 'residenceStatus',
+  'classificationCode', 'officeStatus', 'reasonForDefault', 'projection', 'customerProfile',
+  'visitDate', 'amount', 'ptpDate', 'fieldUpdateFeedback', 'visitImagePath', 'latitude',
+  'longitude', 'gpsAccuracy', 'gpsCapturedAt', 'gpsAddress',
+  'collectionStatus', 'approvedBy', 'approvedAt', 'rejectionReason',
+  'userId', 'createdBy', 'createdDate'
+];
+
+const COLUMN_HEADERS = {
+  id: 'ID',
+  allocationId: 'Allocation ID',
+  loanNumber: 'Loan #',
+  segment: 'Segment',
+  product: 'Product',
+  state: 'State',
+  branch: 'Branch',
+  location: 'Location',
+  customerName: 'Customer',
+  posInCr: 'POS (Cr)',
+  emi: 'EMI',
+  bkt: 'Bucket',
+  visitDate: 'Visit Date',
+  disp: 'Disposition',
+  contactability: 'Contactability',
+  residenceStatus: 'Residence',
+  classificationCode: 'Classification',
+  officeStatus: 'Office Status',
+  reasonForDefault: 'Default Reason',
+  projection: 'Projection',
+  customerProfile: 'Profile',
+  amount: 'Amount',
+  ptpDate: 'PTP Date',
+  fieldUpdateFeedback: 'Feedback',
+  visitImagePath: 'Image Path',
+  latitude: 'Latitude',
+  longitude: 'Longitude',
+  gpsAccuracy: 'GPS Accuracy',
+  gpsCapturedAt: 'GPS Captured',
+  gpsAddress: 'GPS Address',
+  collectionStatus: 'Collection',
+  approvedBy: 'Approved By',
+  approvedAt: 'Approved At',
+  rejectionReason: 'Rejection',
+  userId: 'User ID',
+  createdBy: 'Created By',
+  createdDate: 'Created Date'
+};
+
+const DATE_COLUMNS = ['visitDate', 'ptpDate', 'gpsCapturedAt', 'approvedAt', 'depositedAt', 'submittedAt', 'createdDate'];
+const NUMERIC_COLUMNS = ['id', 'allocationId', 'userId', 'latitude', 'longitude', 'gpsAccuracy', 'posInCr', 'emi', 'amount'];
+
+// ============================================================================
+// STYLES
+// ============================================================================
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  safeArea: { flex: 1 },
-  tabNavigation: {
+  container: {
+    flex: 1,
+    backgroundColor: '#f4f6f9',
+  },
+
+  contentContainer: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+  },
+
+  topControls: {
+    gap: 16,
+    marginBottom: 16,
+  },
+
+  controls: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+
+  searchBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+
+  searchInput: {
+    flex: 1,
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#0f172a',
+  },
+
+  exportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+
+  exportButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+  },
+
+  statsBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(15,23,42,0.06)',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.05,
+    shadowRadius: 20,
+    elevation: 4,
+  },
+
+  statText: {
+    fontSize: 13,
+    color: '#64748b',
+  },
+
+  statValue: {
+    fontWeight: '700',
+    color: '#111827',
+  },
+
+  tableWrapper: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    overflow: 'hidden',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.06,
+    shadowRadius: 24,
+    elevation: 6,
+  },
+
+  tableHeader: {
+    flexDirection: 'row',
+    backgroundColor: '#f9fafb',
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',
-    paddingHorizontal: 0,
   },
-  tabButton: {
-    flex: 1,
+
+  headerCell: {
+    width: 110,
     paddingVertical: 14,
-    paddingHorizontal: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+    paddingHorizontal: 8,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+
+  tableRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    minHeight: 56,
+    alignItems: 'center',
+  },
+
+  tableCell: {
+    width: 110,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
+    fontSize: 13,
+    color: '#1e293b',
+  },
+
+  tableCellCurrency: {
+    color: '#059669',
+    fontWeight: '600',
+  },
+
+  tableCellDate: {
+    color: '#4f46e5',
+  },
+
+  badge: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabButtonActive: { borderBottomColor: '#2563eb' },
-  tabButtonText: { fontSize: 12, fontWeight: '600', color: '#64748b' },
-  tabButtonTextActive: { color: '#2563eb' },
-  contentContainer: { flex: 1, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'column' },
-  topControls: { paddingHorizontal: 0, gap: 12 },
-  controls: { paddingHorizontal: 0, paddingVertical: 12, flexDirection: 'row', gap: 8, alignItems: 'center' },
-  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingHorizontal: 10 },
-  searchInput: { flex: 1, paddingVertical: 10, paddingLeft: 8, color: '#334155', fontSize: 13 },
-  exportButton: { paddingVertical: 10, paddingHorizontal: 12, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  exportButtonText: { fontSize: 11, fontWeight: '600', color: '#64748b' },
-  statsBar: { paddingHorizontal: 12, paddingVertical: 10, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, marginBottom: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  statText: { fontSize: 12, color: '#64748b' },
-  statValue: { fontWeight: '600', color: '#0f172a' },
-  tableWrapper: { flex: 0, backgroundColor: '#ffffff', marginHorizontal: 16, marginVertical: 12, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: '#e5e7eb', height: 370 },
-  tableHeader: { flexDirection: 'row', backgroundColor: '#f8fafc', paddingVertical: 0, paddingHorizontal: 0, borderBottomWidth: 1, borderBottomColor: '#cbd5e1' },
-  headerCell: { width: 95, fontSize: 11, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0, paddingHorizontal: 4, paddingVertical: 8, height: 52, justifyContent: 'center', alignItems: 'center' },
-  tableRow: { flexDirection: 'row', paddingVertical: 0, paddingHorizontal: 0, borderBottomWidth: 1, borderBottomColor: '#e5e7eb', height: 52 },
-  tableCell: { width: 95, fontSize: 11, color: '#334155', paddingHorizontal: 4, paddingVertical: 8, height: 52, justifyContent: 'center', alignItems: 'flex-start' },
-  tableCellCurrency: { color: '#059669', fontWeight: '500' },
-  tableCellDate: { color: '#2563eb' },
-  badge: { paddingVertical: 2, paddingHorizontal: 6, borderRadius: 4, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontSize: 9, fontWeight: '600' },
-  badgePaid: { backgroundColor: 'rgba(16, 185, 129, 0.2)' },
-  badgePaidText: { color: '#059669' },
-  badgeRtp: { backgroundColor: 'rgba(251, 146, 60, 0.2)' },
-  badgeRtpText: { color: '#d97706' },
-  badgeNcSkip: { backgroundColor: 'rgba(239, 68, 68, 0.2)' },
-  badgeNcSkipText: { color: '#dc2626' },
-  actionCell: { flexDirection: 'row', gap: 4, justifyContent: 'center', width: 60, paddingHorizontal: 3, height: 52, alignItems: 'center' },
-  actionButton: { padding: 4, borderRadius: 4 },
-  emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 40 },
-  emptyText: { fontSize: 14, fontWeight: '600', color: '#64748b', marginBottom: 4 },
-  emptyDesc: { fontSize: 12, color: '#94a3b8', textAlign: 'center' },
-  pagination: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 10, gap: 4, borderTopWidth: 1, borderTopColor: '#e5e7eb', flexWrap: 'wrap' },
-  pageButton: { paddingVertical: 6, paddingHorizontal: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 4, minWidth: 32, alignItems: 'center', justifyContent: 'center' },
-  pageButtonActive: { backgroundColor: '#3b82f6', borderColor: '#3b82f6' },
-  pageButtonText: { fontSize: 10, color: '#64748b' },
-  pageButtonTextActive: { color: '#ffffff', fontWeight: '600' },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  errorMessage: { backgroundColor: 'rgba(220, 38, 38, 0.1)', borderColor: '#dc2626', borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  errorText: { color: '#dc2626', fontSize: 12, flex: 1 },
-  refreshButton: { position: 'absolute', bottom: 20, right: 20, backgroundColor: '#2563eb', borderRadius: 50, width: 56, height: 56, justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
+
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+
+  badgePaid: {
+    backgroundColor: 'rgba(16,185,129,0.12)',
+  },
+
+  badgePaidText: {
+    color: '#059669',
+  },
+
+  badgeRtp: {
+    backgroundColor: 'rgba(245,158,11,0.15)',
+  },
+
+  badgeRtpText: {
+    color: '#d97706',
+  },
+
+  badgeNcSkip: {
+    backgroundColor: 'rgba(239,68,68,0.12)',
+  },
+
+  badgeNcSkipText: {
+    color: '#dc2626',
+  },
+
+  actionCell: {
+    paddingHorizontal: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  actionButton: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: '#f0f9ff',
+  },
+
+  pagination: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+    gap: 8,
+  },
+
+  pageButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#f3f4f6',
+  },
+
+  pageButtonActive: {
+    backgroundColor: '#4f46e5',
+  },
+
+  pageButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6b7280',
+  },
+
+  pageButtonTextActive: {
+    color: '#ffffff',
+  },
+
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+
+  emptyText: {
+    fontSize: 16,
+    color: '#94a3b8',
+    fontWeight: '500',
+  },
+
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  errorMessage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fee2e2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+    gap: 8,
+  },
+
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#991b1b',
+    fontWeight: '500',
+  },
+
+  refreshButton: {
+    position: 'absolute',
+    bottom: 20,
+    right: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#4f46e5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
+  },
 });
 
-// Helper function to decode JWT and extract roles
-const decodeJWT = (token) => {
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+const formatCellValue = (value, columnName) => {
+  if (value === null || value === undefined) return '-';
+
+  if (DATE_COLUMNS.includes(columnName)) {
+    if (!value) return '-';
+    try {
+      return new Date(value).toLocaleString();
+    } catch (e) {
+      console.error(`Date formatting error for ${columnName}:`, e);
+      return String(value);
+    }
+  }
+
+  if (NUMERIC_COLUMNS.includes(columnName)) {
+    if (typeof value === 'number') {
+      return value.toFixed(2);
+    }
+    return String(value);
+  }
+
+  return String(value);
+};
+
+const getBadgeStyle = (disp) => {
+  if (disp === 'PAID') return [styles.badge, styles.badgePaid];
+  if (disp === 'RTP') return [styles.badge, styles.badgeRtp];
+  if (disp === 'NC_SKIP') return [styles.badge, styles.badgeNcSkip];
+  return styles.badge;
+};
+
+const getBadgeTextStyle = (disp) => {
+  if (disp === 'PAID') return [styles.badgeText, styles.badgePaidText];
+  if (disp === 'RTP') return [styles.badgeText, styles.badgeRtpText];
+  if (disp === 'NC_SKIP') return [styles.badgeText, styles.badgeNcSkipText];
+  return styles.badgeText;
+};
+
+/**
+ * Convert data to Excel workbook and export
+ */
+const exportToExcel = async (records, fileName) => {
   try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    
-    const payload = parts[1];
-    const decoded = JSON.parse(atob(payload));
-    return decoded;
+    if (!XLSX) {
+      throw new Error('XLSX library not available. Install: npm install xlsx');
+    }
+
+    if (!Array.isArray(records) || records.length === 0) {
+      throw new Error('No data to export');
+    }
+
+    // Prepare data for Excel
+    const excelData = records.map(record => {
+      const row = {};
+      ALL_COLUMNS.forEach(col => {
+        let value = record?.[col] ?? '';
+
+        // Format dates
+        if (DATE_COLUMNS.includes(col)) {
+          value = value ? new Date(value).toLocaleString() : '';
+        }
+        // Format numbers
+        else if (NUMERIC_COLUMNS.includes(col)) {
+          value = typeof value === 'number' ? parseFloat(value.toFixed(2)) : value;
+        }
+
+        row[COLUMN_HEADERS[col] || col] = value;
+      });
+      return row;
+    });
+
+    // Create workbook and sheet
+    const ws = XLSX.utils.json_to_sheet(excelData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Visit Logs');
+
+    // Set column widths
+    const colWidths = ALL_COLUMNS.map(() => 15);
+    ws['!cols'] = colWidths;
+
+    // Write to file
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
+
+    // Convert binary string to base64
+    let binaryString = '';
+    for (let i = 0; i < wbout.length; i++) {
+      binaryString += String.fromCharCode(wbout.charCodeAt(i) & 0xff);
+    }
+    const base64 = btoa(binaryString);
+
+    // For native app - save to file system
+    if (FileSystem && Sharing && (Platform.OS === 'ios' || Platform.OS === 'android')) {
+      try {
+        // Get the document directory
+        const docDir = FileSystem.documentDirectory || FileSystem.cacheDirectory;
+        
+        if (!docDir) {
+          throw new Error('No writable directory available');
+        }
+
+        const filePath = `${docDir}${fileName}`;
+        
+        await FileSystem.writeAsStringAsync(filePath, base64, {
+          encoding: 'base64',
+        });
+        
+        // Share the file
+        await Sharing.shareAsync(filePath, {
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          dialogTitle: 'Export Visit Logs',
+        });
+        
+        return true;
+      } catch (fsError) {
+        console.error('File system error:', fsError);
+        throw fsError;
+      }
+    }
+
+    // For web - trigger download
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      const blob = new Blob([binaryString], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      return true;
+    }
+
+    return false;
   } catch (error) {
-    console.error('Error decoding JWT:', error);
-    return null;
+    console.error('Excel export error:', error);
+    throw error;
   }
 };
 
+/**
+ * Convert to CSV as fallback
+ */
+const convertToCSV = (records) => {
+  if (!Array.isArray(records) || records.length === 0) {
+    return '';
+  }
+
+  try {
+    const headers = ALL_COLUMNS
+      .map(col => `"${COLUMN_HEADERS[col] || col}"`)
+      .join(',');
+
+    const rows = records.map(record => {
+      if (!record || typeof record !== 'object') {
+        return '';
+      }
+
+      return ALL_COLUMNS
+        .map(col => {
+          let value = record?.[col] ?? '';
+
+          if (DATE_COLUMNS.includes(col)) {
+            value = value ? new Date(value).toLocaleString() : '';
+          } else if (NUMERIC_COLUMNS.includes(col)) {
+            value = typeof value === 'number' ? value.toFixed(2) : value;
+          }
+
+          const escaped = String(value).replace(/"/g, '""');
+          return `"${escaped}"`;
+        })
+        .join(',');
+    });
+
+    return [headers, ...rows].join('\n');
+  } catch (error) {
+    console.error('CSV conversion error:', error);
+    throw new Error(`Failed to convert data to CSV: ${error.message}`);
+  }
+};
+
+// ============================================================================
+// MAIN COMPONENT
+// ============================================================================
+
 const VisitPage = () => {
   const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [userRole, setUserRole] = useState(null);
-  const itemsPerPage = 10;
 
-  // Function to fetch data
-  const fetchDataByRole = async () => {
-    try {
-      setLoading(true);
-      
-      // Get token from AsyncStorage
-      const token = await AsyncStorage.getItem('authToken');
-      
-      if (!token) {
-        setError('No authentication token found');
-        setLoading(false);
-        return;
-      }
-
-      // Decode JWT to get roles
-      const decodedToken = decodeJWT(token);
-      console.log('Decoded Token:', decodedToken);
-
-      let role = null;
-      
-      // Try to get role from decoded token
-      if (decodedToken && decodedToken.roles) {
-        // If roles is an array, get the first role
-        if (Array.isArray(decodedToken.roles)) {
-          role = decodedToken.roles[0];
-        } else {
-          role = decodedToken.roles;
-        }
-      }
-
-      // Fallback: Try to get from AsyncStorage
-      if (!role) {
-        const storedRole = await AsyncStorage.getItem('userRole');
-        role = storedRole;
-      }
-
-      console.log('Extracted Role:', role);
-      setUserRole(role);
-      
-      // Determine which endpoint to fetch based on role
-      const isFieldOfficer = role === 'ROLE_FO' || role === 'FO' || role === 'FIELD_OFFICER';
-      
-      console.log('Is Field Officer:', isFieldOfficer);
-
-      let response;
-      if (isFieldOfficer) {
-        // ✅ Use visitLogService for FO
-        response = await visitLogService.getMyVisits();
-      } else {
-        // ✅ Use visitLogService for all visits
-        response = await visitLogService.getAllVisitLogs();
-      }
-
-      const result = response.data;
-      setData(Array.isArray(result) ? result : []);
-      setError('');
-      console.log('Data loaded:', result.length, 'records');
-    } catch (err) {
-      setError(`Error: ${err.message}`);
-      console.error('Fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Fetch data on mount
   useEffect(() => {
     fetchDataByRole();
   }, []);
 
-  // Filter data based on search term
+  const fetchDataByRole = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      if (!visitLogService) {
+        throw new Error('visitLogService is not available');
+      }
+
+      if (typeof visitLogService.getAllVisitLogs !== 'function') {
+        throw new Error('visitLogService.getAllVisitLogs is not a function');
+      }
+
+      const response = await visitLogService?.getAllVisitLogs?.();
+
+      if (!response) {
+        throw new Error('No response from API');
+      }
+
+      let visitLogs = [];
+      if (Array.isArray(response)) {
+        visitLogs = response;
+      } else if (response?.data && Array.isArray(response?.data)) {
+        visitLogs = response?.data;
+      } else {
+        console.warn('Unexpected response format:', response);
+        visitLogs = [];
+      }
+
+      if (!Array.isArray(visitLogs)) {
+        throw new Error('Response data is not an array');
+      }
+
+      setData(visitLogs);
+      setCurrentPage(1);
+    } catch (err) {
+      const errorMessage = err?.message || 'Failed to fetch visit logs';
+      setError(errorMessage);
+      console.error('Fetch error:', err);
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   const filteredData = useMemo(() => {
-    if (!searchTerm) return data;
-    const search = searchTerm.toLowerCase();
-    return data.filter(item =>
-      (item.loanNumber?.toLowerCase().includes(search)) ||
-      (item.customerName?.toLowerCase().includes(search)) ||
-      (item.location?.toLowerCase().includes(search)) ||
-      (item.createdBy?.toLowerCase().includes(search)) ||
-      (item.segment?.toLowerCase().includes(search)) ||
-      (item.product?.toLowerCase().includes(search)) ||
-      (item.state?.toLowerCase().includes(search)) ||
-      (item.branch?.toLowerCase().includes(search)) ||
-      (item.disp?.toLowerCase().includes(search)) ||
-      (item.visitStatus?.toLowerCase().includes(search)) ||
-      (item.collectionStatus?.toLowerCase().includes(search))
-    );
-  }, [searchTerm, data]);
+    if (!Array.isArray(data)) {
+      return [];
+    }
+    if (!searchTerm) {
+      return data;
+    }
 
-  // Pagination
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
-  const startIdx = (currentPage - 1) * itemsPerPage;
-  const paginatedData = filteredData.slice(startIdx, startIdx + itemsPerPage);
+    try {
+      const lowerSearchTerm = searchTerm.toLowerCase();
+      return data.filter(item => {
+        if (!item || typeof item !== 'object') return false;
 
-  const handleExport = () => Alert.alert('Export', 'CSV export feature available in next version', [{ text: 'OK' }]);
+        return Object.values(item).some(val => {
+          if (val === null || val === undefined) return false;
+          return String(val).toLowerCase().includes(lowerSearchTerm);
+        });
+      });
+    } catch (error) {
+      console.error('Filter error:', error);
+      return data;
+    }
+  }, [data, searchTerm]);
 
-  const getBadgeStyle = (disp) => {
-    if (disp === 'PAID') return [styles.badge, styles.badgePaid];
-    if (disp === 'RTP') return [styles.badge, styles.badgeRtp];
-    if (disp === 'NC_SKIP') return [styles.badge, styles.badgeNcSkip];
-    return styles.badge;
-  };
+  const totalPages = Math.max(1, Math.ceil((filteredData?.length || 0) / ITEMS_PER_PAGE));
+  const validCurrentPage = Math.min(currentPage, totalPages);
 
-  const getBadgeTextStyle = (disp) => {
-    if (disp === 'PAID') return [styles.badgeText, styles.badgePaidText];
-    if (disp === 'RTP') return [styles.badgeText, styles.badgeRtpText];
-    if (disp === 'NC_SKIP') return [styles.badgeText, styles.badgeNcSkipText];
-    return styles.badgeText;
-  };
+  const paginatedData = useMemo(() => {
+    if (!Array.isArray(filteredData)) {
+      return [];
+    }
 
-  // All columns to display
-  const ALL_COLUMNS = [
-    'loanNumber', 'segment', 'product', 'state', 'branch', 'location', 'customerName',
-    'posInCr', 'emi', 'bkt',
-    'visitDate', 'disp', 'contactability', 'residenceStatus', 'classificationCode',
-    'officeStatus', 'reasonForDefault', 'projection', 'customerProfile',
-    'amount', 'ptpDate', 'fieldUpdateFeedback',
-    'latitude', 'longitude', 'gpsAccuracy', 'gpsAltitude', 'gpsCapturedAt', 'gpsAddress', 'distanceFromExpectedLocation',
-    'collectionStatus', 'approvedBy', 'approvedAt', 'depositedAt', 'rejectionReason',
-    'visitStatus', 'submittedAt', 'createdBy', 'createdDate'
-  ];
+    const start = (validCurrentPage - 1) * ITEMS_PER_PAGE;
+    const end = start + ITEMS_PER_PAGE;
 
-  // Column headers mapping
-  const COLUMN_HEADERS = {
-    loanNumber: 'Loan #',
-    segment: 'Segment',
-    product: 'Product',
-    state: 'State',
-    branch: 'Branch',
-    location: 'Location',
-    customerName: 'Customer',
-    posInCr: 'POS (Cr)',
-    emi: 'EMI',
-    bkt: 'Bucket',
-    visitDate: 'Visit Date',
-    disp: 'Disposition',
-    contactability: 'Contactability',
-    residenceStatus: 'Residence',
-    classificationCode: 'Classification',
-    officeStatus: 'Office Status',
-    reasonForDefault: 'Default Reason',
-    projection: 'Projection',
-    customerProfile: 'Profile',
-    amount: 'Amount',
-    ptpDate: 'PTP Date',
-    fieldUpdateFeedback: 'Feedback',
-    latitude: 'Latitude',
-    longitude: 'Longitude',
-    gpsAccuracy: 'GPS Accuracy',
-    gpsAltitude: 'GPS Altitude',
-    gpsCapturedAt: 'GPS Captured',
-    gpsAddress: 'GPS Address',
-    distanceFromExpectedLocation: 'Distance',
-    collectionStatus: 'Collection',
-    approvedBy: 'Approved By',
-    approvedAt: 'Approved At',
-    depositedAt: 'Deposited At',
-    rejectionReason: 'Rejection',
-    visitStatus: 'Visit Status',
-    submittedAt: 'Submitted At',
-    createdBy: 'Created By',
-    createdDate: 'Created Date'
-  };
+    return filteredData.slice(start, end);
+  }, [filteredData, validCurrentPage]);
 
-  const renderTableHeader = () => {
+  const handleExport = useCallback(async () => {
+    // Prevent concurrent exports
+    if (exporting) {
+      return;
+    }
+
+    try {
+      setExporting(true);
+
+      if (!Array.isArray(filteredData) || filteredData.length === 0) {
+        Alert.alert('No Data', 'There are no records to export');
+        return;
+      }
+
+      const fileName = `visit_logs_${new Date().getTime()}.xlsx`;
+
+      // Try Excel export first
+      try {
+        await exportToExcel(filteredData, fileName);
+        Alert.alert(
+          'Success',
+          `${filteredData.length} records exported to Excel successfully`,
+          [{ text: 'OK' }]
+        );
+        return;
+      } catch (excelError) {
+        console.warn('Excel export failed, trying CSV:', excelError);
+      }
+
+      // Fallback to CSV + Share
+      const csvContent = convertToCSV(filteredData);
+
+      if (!csvContent || csvContent.trim().length === 0) {
+        throw new Error('Failed to generate export content');
+      }
+
+      const csvFileName = `visit_logs_${new Date().getTime()}.csv`;
+
+      try {
+        await Share.share({
+          message: csvContent,
+          title: csvFileName,
+          dialogTitle: 'Export Visit Logs',
+        });
+        
+        Alert.alert(
+          'Success',
+          `${filteredData.length} records exported (CSV format)`,
+          [{ text: 'OK' }]
+        );
+      } catch (shareError) {
+        if (shareError.code !== 'ERR_CANCELLED') {
+          throw shareError;
+        }
+      }
+    } catch (err) {
+      const errorMessage = err?.message || 'Unknown error during export';
+      console.error('Export error:', err);
+      Alert.alert('Export Failed', errorMessage, [{ text: 'OK' }]);
+    } finally {
+      setExporting(false);
+    }
+  }, [filteredData, exporting]);
+
+  const renderTableHeader = useCallback(() => {
     return (
       <View style={styles.tableHeader}>
         {ALL_COLUMNS.map((col, idx) => (
-          <Text key={idx} style={styles.headerCell}>
+          <Text key={`header-${idx}`} style={styles.headerCell} numberOfLines={1}>
             {COLUMN_HEADERS[col] || col}
           </Text>
         ))}
         <Text style={[styles.headerCell, { width: 60 }]}>Actions</Text>
       </View>
     );
-  };
+  }, []);
 
-  const renderTableRow = ({ item, index }) => (
-    <View key={index} style={styles.tableRow}>
-      {ALL_COLUMNS.map((col, idx) => {
-        let cellValue = item[col] ?? '-';
-        let cellStyle = styles.tableCell;
+  const renderTableRow = useCallback(({ item, index }) => {
+    if (!item || typeof item !== 'object') {
+      return null;
+    }
 
-        // Date columns
-        if (['visitDate', 'ptpDate', 'gpsCapturedAt', 'approvedAt', 'depositedAt', 'submittedAt', 'createdDate'].includes(col)) {
-          cellValue = cellValue !== '-' ? new Date(cellValue).toLocaleString() : '-';
-          cellStyle = [styles.tableCell, styles.tableCellDate];
-        }
+    return (
+      <View key={`row-${index}`} style={styles.tableRow}>
+        {ALL_COLUMNS.map((col, idx) => {
+          const cellValue = formatCellValue(item?.[col], col);
+          let cellStyle = styles.tableCell;
 
-        // Badge for disposition
-        if (col === 'disp') {
-          return (
-            <View key={idx} style={{ width: 95, paddingHorizontal: 4, paddingVertical: 8, height: 52, justifyContent: 'center', alignItems: 'center' }}>
-              <View style={getBadgeStyle(item[col])}>
-                <Text style={getBadgeTextStyle(item[col])} numberOfLines={1}>
-                  {item[col] ?? '-'}
-                </Text>
+          if (col === 'disp') {
+            return (
+              <View
+                key={`cell-${idx}`}
+                style={{ width: 95, paddingHorizontal: 4, paddingVertical: 8, height: 52, justifyContent: 'center', alignItems: 'center' }}
+              >
+                <View style={getBadgeStyle(item?.[col])}>
+                  <Text style={getBadgeTextStyle(item?.[col])} numberOfLines={1}>
+                    {item?.[col] || '-'}
+                  </Text>
+                </View>
               </View>
-            </View>
+            );
+          }
+
+          if (DATE_COLUMNS.includes(col)) {
+            cellStyle = [styles.tableCell, styles.tableCellDate];
+          }
+
+          if (NUMERIC_COLUMNS.includes(col)) {
+            cellStyle = [styles.tableCell, styles.tableCellCurrency];
+          }
+
+          return (
+            <Text key={`cell-${idx}`} style={cellStyle} numberOfLines={2}>
+              {cellValue}
+            </Text>
           );
-        }
-        
-        // Numeric columns with 2 decimal places
-        if (['latitude', 'longitude', 'gpsAccuracy', 'gpsAltitude', 'distanceFromExpectedLocation', 'posInCr', 'emi', 'amount'].includes(col)) {
-          cellValue = typeof item[col] === 'number' ? item[col].toFixed(2) : item[col] ?? '-';
-          cellStyle = [styles.tableCell, styles.tableCellCurrency];
-        }
-
-        return (
-          <Text key={idx} style={cellStyle} numberOfLines={2}>
-            {cellValue}
-          </Text>
-        );
-      })}
-      <View style={[styles.actionCell, { width: 60 }]}>
-        <TouchableOpacity style={styles.actionButton}>
-          <Icon name="eye" size={12} color="#2563eb" />
-        </TouchableOpacity>
+        })}
+        <View style={[styles.actionCell, { width: 60 }]}>
+          <TouchableOpacity style={styles.actionButton}>
+            <Icon name="eye" size={12} color="#2563eb" />
+          </TouchableOpacity>
+        </View>
       </View>
-    </View>
-  );
-
-  const tabTitle = userRole === 'ROLE_FO' || userRole === 'FO' || userRole === 'FIELD_OFFICER' 
-    ? 'My Visits' 
-    : 'All Visits';
+    );
+  }, []);
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Page Title */}
-      <View style={{ backgroundColor: '#ffffff', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' }}>
-        <Text style={{ fontSize: 18, fontWeight: '700', color: '#0f172a' }}>{tabTitle}</Text>
-        {/* Debug info - remove in production */}
-        <Text style={{ fontSize: 10, color: '#64748b', marginTop: 4 }}>Role: {userRole || 'Loading...'}</Text>
-      </View>
-
-      {/* Main Content */}
       <View style={styles.contentContainer}>
-        {/* Error Message */}
         {error ? (
           <View style={styles.errorMessage}>
             <Icon name="alert-circle" size={16} color="#dc2626" />
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.errorText}>{error || 'Unknown error'}</Text>
           </View>
         ) : null}
 
-        {/* Top Controls - Search & Export */}
         <View style={styles.topControls}>
           <View style={styles.controls}>
             <View style={styles.searchBox}>
@@ -366,85 +826,91 @@ const VisitPage = () => {
             <TouchableOpacity
               style={styles.exportButton}
               onPress={handleExport}
-              disabled={paginatedData.length === 0}
+              disabled={loading || exporting}
             >
               <Icon name="download" size={14} color="#64748b" />
               <Text style={styles.exportButtonText}>Export</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Statistics Bar */}
           <View style={styles.statsBar}>
             <Text style={styles.statText}>
-              Total: <Text style={styles.statValue}>{filteredData.length}</Text>
+              Total: <Text style={styles.statValue}>{filteredData?.length || 0}</Text>
             </Text>
             <Text style={styles.statText}>
-              Page: <Text style={styles.statValue}>{currentPage}</Text> of{' '}
-              <Text style={styles.statValue}>{totalPages || 1}</Text>
+              Page: <Text style={styles.statValue}>{validCurrentPage}</Text> of{' '}
+              <Text style={styles.statValue}>{totalPages}</Text>
             </Text>
             <Text style={styles.statText}>
-              Loaded: <Text style={styles.statValue}>{data.length}</Text>
+              Loaded: <Text style={styles.statValue}>{data?.length || 0}</Text>
             </Text>
           </View>
         </View>
 
-        {/* Table Container */}
         <View style={styles.tableWrapper}>
           {loading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#2563eb" />
             </View>
-          ) : paginatedData.length > 0 ? (
+          ) : paginatedData && paginatedData.length > 0 ? (
             <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <View style={{ flexDirection: 'column' }}>
                   {renderTableHeader()}
                   <FlatList
                     data={paginatedData}
-                    keyExtractor={(item, idx) => item.id?.toString() || idx.toString()}
+                    keyExtractor={(item, idx) => {
+                      if (item?.id) return String(item.id);
+                      return `row-${idx}`;
+                    }}
                     renderItem={renderTableRow}
                     scrollEnabled={false}
                   />
                 </View>
               </ScrollView>
+
               {totalPages > 1 && (
                 <View style={styles.pagination}>
                   <TouchableOpacity
-                    style={[styles.pageButton, currentPage === 1 && styles.pageButtonActive]}
+                    style={[styles.pageButton, validCurrentPage === 1 && styles.pageButtonActive]}
                     onPress={() => setCurrentPage(1)}
-                    disabled={currentPage === 1}
+                    disabled={validCurrentPage === 1}
                   >
-                    <Text style={[styles.pageButtonText, currentPage === 1 && styles.pageButtonTextActive]}>
+                    <Text style={[styles.pageButtonText, validCurrentPage === 1 && styles.pageButtonTextActive]}>
                       First
                     </Text>
                   </TouchableOpacity>
+
                   <TouchableOpacity
-                    style={[styles.pageButton, currentPage === 1 && styles.pageButtonActive]}
-                    onPress={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
+                    style={[styles.pageButton, validCurrentPage === 1 && styles.pageButtonActive]}
+                    onPress={() => setCurrentPage(Math.max(1, validCurrentPage - 1))}
+                    disabled={validCurrentPage === 1}
                   >
-                    <Text style={[styles.pageButtonText, currentPage === 1 && styles.pageButtonTextActive]}>
+                    <Text style={[styles.pageButtonText, validCurrentPage === 1 && styles.pageButtonTextActive]}>
                       Prev
                     </Text>
                   </TouchableOpacity>
+
                   <Text style={styles.pageButtonText}>
-                    {currentPage} / {totalPages}
+                    {validCurrentPage} / {totalPages}
                   </Text>
+
                   <TouchableOpacity
-                    style={[styles.pageButton, currentPage === totalPages && styles.pageButtonActive]}
-                    onPress={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={currentPage === totalPages}
+                    style={[styles.pageButton, validCurrentPage === totalPages && styles.pageButtonActive]}
+                    onPress={() => setCurrentPage(Math.min(totalPages, validCurrentPage + 1))}
+                    disabled={validCurrentPage === totalPages}
                   >
-                    <Text style={[styles.pageButtonText, currentPage === totalPages && styles.pageButtonTextActive]}>
+                    <Text style={[styles.pageButtonText, validCurrentPage === totalPages && styles.pageButtonTextActive]}>
                       Next
                     </Text>
                   </TouchableOpacity>
+
                   <TouchableOpacity
-                    style={[styles.pageButton, currentPage === totalPages && styles.pageButtonActive]}
+                    style={[styles.pageButton, validCurrentPage === totalPages && styles.pageButtonActive]}
                     onPress={() => setCurrentPage(totalPages)}
-                    disabled={currentPage === totalPages}
+                    disabled={validCurrentPage === totalPages}
                   >
-                    <Text style={[styles.pageButtonText, currentPage === totalPages && styles.pageButtonTextActive]}>
+                    <Text style={[styles.pageButtonText, validCurrentPage === totalPages && styles.pageButtonTextActive]}>
                       Last
                     </Text>
                   </TouchableOpacity>
@@ -459,12 +925,12 @@ const VisitPage = () => {
         </View>
       </View>
 
-      {/* Refresh Button */}
-      <TouchableOpacity 
+      <TouchableOpacity
         onPress={fetchDataByRole}
         style={styles.refreshButton}
+        disabled={loading}
       >
-        <Icon name="refresh" size={24} color="#ffffff" />
+        <Icon name="refresh" size={18} color="#ffffff" />
       </TouchableOpacity>
     </SafeAreaView>
   );

@@ -231,22 +231,26 @@ export function AuthProvider({ children }) {
     }
   };
 
-  /**
+/**
    * Logout
    */
   const logout = async () => {
     try {
-      // API: POST /auth/logout (optional)
+      // API: POST /auth/logout (non-critical - errors are suppressed)
       try {
         await apiClient.post('/auth/logout');
+        console.log('Logout API call successful');
       } catch (err) {
-        console.warn('⚠️ Logout API failed:', err.message);
+        // Suppress error - logout should succeed even if API fails
+        console.warn(' Logout API call failed (non-critical):', err.message);
       }
 
+      // Always clear auth regardless of API response
       await clearAuth();
-      console.log('✅ Logout successful');
+      console.log(' Logout successful');
     } catch (err) {
-      console.error('❌ Logout error:', err.message);
+      console.error(' Logout error:', err.message);
+      // Force clear even if error occurs
       await clearAuth();
     }
   };

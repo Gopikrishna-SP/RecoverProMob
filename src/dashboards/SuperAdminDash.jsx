@@ -181,10 +181,7 @@ export default function SuperAdminDash() {
   return (
     <View style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Here's what's happening</Text>
-          <Text style={styles.headerSubtitle}>System overview & management</Text>
-        </View>
+
 
         {loading ? (
           <View style={styles.loadingContainer}>
@@ -196,22 +193,16 @@ export default function SuperAdminDash() {
               <StatCard
                 label="Total Banks"
                 value={stats.totalBanks}
-                icon="bank"
-                color="#a855f7"
                 isRow={true}
               />
               <StatCard
                 label="Total Vendors"
                 value={stats.totalVendors}
-                icon="store"
-                color="#f97316"
                 isRow={true}
               />
               <StatCard
                 label="Total Bank Admins"
                 value={stats.totalBankAdmin}
-                icon="account-tie"
-                color="#ef4444"
                 isRow={true}
               />
             </View>
@@ -219,15 +210,11 @@ export default function SuperAdminDash() {
               <StatCard
                 label="Vendor Admins"
                 value={stats.totalVendorAdmin}
-                icon="shield-account"
-                color="#10b981"
                 isRow={true}
               />
               <StatCard
                 label="Field Executives"
                 value={stats.totalFieldExecutives}
-                icon="account-hard-hat"
-                color="#3b82f6"
                 isRow={true}
               />
             </View>
@@ -434,57 +421,323 @@ export default function SuperAdminDash() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  scrollView: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
-  header: { marginBottom: 24 },
-  headerTitle: { fontSize: 28, fontWeight: '700', color: '#0f172a', marginBottom: 6 },
-  headerSubtitle: { fontSize: 14, color: '#64748b' },
-  loadingContainer: { height: 200, justifyContent: 'center', alignItems: 'center' },
-  statsGrid: { marginBottom: 24, paddingVertical: 15 },
-  statsRowColumn: { flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' },
-  statsRowRow: { flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' },
-  statCard: { flex: 1, minWidth: '31%', backgroundColor: '#fff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, padding: 12, minHeight: 90, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 3, elevation: 2 },
-  statCardContent: { flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'flex-start' },
-  statCardContentRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
-  statInfo: { marginBottom: 1, flex: 1 },
-  statLabel: { fontSize: 9, fontWeight: '600', color: '#64748b', textTransform: 'uppercase', marginBottom: 4 },
-  statValue: { fontSize: 20, fontWeight: '700', color: '#0f172a', marginBottom: 4 },
-  statIcon: { width: 36, height: 36, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  tabs: { flexDirection: 'row', backgroundColor: '#fff', padding: 4, marginBottom: 20, gap: 4 },
-  tabBtn: { flex: 1, paddingVertical: 10, borderRadius: 8 },
-  tabBtnActive: { backgroundColor: '#2563eb' },
-  tabBtnText: { fontSize: 13, fontWeight: '500', color: '#64748b', textAlign: 'center' },
-  tabBtnTextActive: { color: '#fff', fontWeight: '600' },
-  tabContent: { marginBottom: 20 },
-  overviewSection: { gap: 12 },
-  setupSection: { gap: 10 },
-  card: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, padding: 16, marginBottom: 12 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  cardTitle: { fontSize: 16, fontWeight: '600', color: '#0f172a' },
-  listLabel: { fontSize: 14, color: '#334155', marginBottom: 8 },
-  badgeGreen: { backgroundColor: '#dcfce7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 11, fontWeight: '600', color: '#16a34a' },
-  entityCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  entityIconBox: { width: 48, height: 48, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  entityInfo: { flex: 1 },
-  entityTitle: { fontSize: 14, fontWeight: '600', color: '#0f172a', marginBottom: 2 },
-  entitySubtitle: { fontSize: 12, color: '#64748b' },
-  broadcastHeader: { flexDirection: 'row', gap: 12, marginBottom: 20 },
-  broadcastIconBox: { width: 44, height: 44, borderRadius: 10, backgroundColor: '#2563eb', justifyContent: 'center', alignItems: 'center' },
-  broadcastTitle: { fontSize: 16, fontWeight: '600', color: '#0f172a', marginBottom: 2 },
-  broadcastSubtitle: { fontSize: 12, color: '#64748b' },
-  fieldLabel: { fontSize: 11, fontWeight: '600', color: '#64748b', textTransform: 'uppercase', marginBottom: 6, marginTop: 12 },
-  input: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: '#0f172a', backgroundColor: '#f8fafc', marginBottom: 12 },
-  textArea: { minHeight: 100, textAlignVertical: 'top' },
-  sendBtn: { backgroundColor: '#2563eb', borderRadius: 8, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 16 },
-  sendBtnText: { color: '#fff', fontWeight: '600', fontSize: 14 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' },
-  modalBackdrop: { flex: 1 },
-  modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, minHeight: 'auto' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  modalTitle: { fontSize: 18, fontWeight: '600', color: '#0f172a', flex: 1 },
-  modalFormScroll: { paddingHorizontal: 16, paddingVertical: 12 },
-  modalFooter: { paddingHorizontal: 16, paddingVertical: 16, borderTopWidth: 1, borderTopColor: '#e5e7eb', backgroundColor: '#fff' },
-  submitBtn: { backgroundColor: '#2563eb', borderRadius: 8, paddingVertical: 14, alignItems: 'center' },
-  submitBtnText: { color: '#fff', fontWeight: '600', fontSize: 16 },
+  container: {
+    flex: 1,
+    backgroundColor: '#eef2f7',
+  },
+
+  scrollView: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 20,
+  },
+
+  /* ================= STATS ================= */
+
+  statsGrid: {
+    marginBottom: 20,
+  },
+
+  statsRowColumn: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+
+  statsRowRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+
+  statCard: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+
+  statCardContentRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  statLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 6,
+  },
+
+  statValue: {
+    fontSize: 26,
+    fontWeight: '700',
+    color: '#059669', // green primary
+  },
+
+  statIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#059669',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  /* ================= TABS ================= */
+
+  tabs: {
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 4,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+
+  tabBtnActive: {
+    backgroundColor: '#2563eb', // blue accent
+  },
+
+  tabBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+    color: '#64748b',
+  },
+
+  tabBtnTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+
+  tabContent: {
+    marginBottom: 30,
+  },
+
+  /* ================= CARDS ================= */
+
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 18,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+
+  listLabel: {
+    fontSize: 13,
+    color: '#475569',
+    marginBottom: 10,
+  },
+
+  badgeGreen: {
+    backgroundColor: '#059669',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+
+  badgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+
+  /* ================= ENTITY CARDS ================= */
+
+  entityCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+
+  entityIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  entityInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+
+  entityTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+
+  entitySubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 3,
+  },
+
+  /* ================= BROADCAST ================= */
+
+  broadcastHeader: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 18,
+    alignItems: 'center',
+  },
+
+  broadcastIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#059669',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  broadcastTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+
+  broadcastSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 3,
+  },
+
+  fieldLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#94a3b8',
+    marginBottom: 6,
+    marginTop: 14,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+
+  input: {
+    borderWidth: 1,
+    borderColor: '#dbe2ea',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
+    color: '#0f172a',
+    backgroundColor: '#ffffff',
+  },
+
+  textArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
+
+  sendBtn: {
+    backgroundColor: '#059669',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 18,
+  },
+
+  sendBtnText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+
+  /* ================= MODAL ================= */
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'flex-end',
+  },
+
+  modalContent: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+
+  modalFormScroll: {
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+  },
+
+  modalFooter: {
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+  },
+
+  submitBtn: {
+    backgroundColor: '#059669',
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+
+  submitBtnText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 15,
+  },
 });

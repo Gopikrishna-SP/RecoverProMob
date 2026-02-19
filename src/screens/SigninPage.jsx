@@ -183,7 +183,8 @@ export default function SigninPage() {
               <TextInput
                 style={styles.input}
                 placeholder="your@email.com"
-                placeholderTextColor="#cbd5e1"
+                placeholderTextColor="#94a3b8"
+                selectionColor="#00A550"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -210,7 +211,8 @@ export default function SigninPage() {
               <TextInput
                 style={styles.input}
                 placeholder="••••••••"
-                placeholderTextColor="#cbd5e1"
+                placeholderTextColor="#94a3b8"
+                selectionColor="#00A550"
                 secureTextEntry={!showPassword}
                 editable={!loading}
                 value={password}
@@ -255,6 +257,24 @@ export default function SigninPage() {
               <Text style={styles.signInBtnText}>Sign In</Text>
             )}
           </TouchableOpacity>
+          {/* Divider */}
+          <View style={styles.dividerContainer}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerOr}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <TouchableOpacity
+            style={styles.googleBtn}
+            activeOpacity={0.85}
+          >
+            <Image
+              source={require('../../assets/images/google-icon.png')}
+              style={styles.googleIcon}
+            />
+            <Text style={styles.googleBtnText}>Sign in with Google</Text>
+          </TouchableOpacity>
+
 
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
@@ -267,7 +287,7 @@ export default function SigninPage() {
             <Text style={styles.footerLink}>Contact your administrator</Text>
           </Text>
 
-          
+
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -281,11 +301,14 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     padding: 20,
+    paddingTop: 100,
   },
-  logoImage:{
-   height: 200, width: 400, resizeMode: 'contain',
+  logoImage: {
+    height: 135,
+    width: 135,
+    resizeMode: 'contain',
   },
   logoSection: {
     flexDirection: 'row',
@@ -298,13 +321,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: -60,
     marginRight: 10,
-    
+
   },
   card: {
     backgroundColor: '#fff',
     borderRadius: 12,
     padding: 24,
-    borderWidth: 1,
+    borderWidth: 0.5,
     borderColor: '#e5e7eb',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -316,7 +339,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#64748b',
+    color: '#0f172a',
     marginBottom: 8,
   },
   subtitle: {
@@ -355,7 +378,7 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e2e8f0',
     borderRadius: 8,
@@ -387,7 +410,7 @@ const styles = StyleSheet.create({
   signInBtn: {
     backgroundColor: '#00A550',
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
@@ -400,6 +423,56 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 16,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e5e7eb',
+  },
+  dividerOr: {
+    paddingHorizontal: 12,
+    fontSize: 12,
+    color: '#94a3b8',
+    fontWeight: '500',
+  },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 12,
+    paddingVertical: 12,
+    backgroundColor: '#ffffff',
+    marginBottom: 16,
+    gap: 10,
+  },
+  googleIconContainer: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+  },
+  googleBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0f172a',
+  },
+  googleIcon: {
+    width: 20,
+    height: 20,
+    resizeMode: 'contain',
+  },
+
   divider: {
     flexDirection: 'row',
     alignItems: 'center',

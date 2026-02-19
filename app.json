@@ -9,7 +9,7 @@
     "newArchEnabled": true,
     "icon": "./assets/images/icon.png",
     "splash": {
-      "image": "./assets/images/splash.png",
+      "image": "./assets/images/splash-icon.png",
       "resizeMode": "cover",
       "backgroundColor": "#ffffff"
     },
@@ -50,7 +50,12 @@
             "cleartextTraffic": false
           }
         ]
-      }
+      },
+      "softwareKeyboardLayoutMode": "pan",
+      "allowBackup": false,
+      "maxAspectRatio": 21,
+      "largeHeap": false,
+      "hardwareAcceleration": true
     },
     "web": {
       "output": "single",
@@ -64,19 +69,18 @@
         }
       ],
       [
-        "expo-image-picker",
+        "expo-camera",
         {
-          "cameraPermission": "Allow access to camera for visit photos",
-          "photosPermission": "Allow access to photo library for visit photos"
+          "cameraPermission": "Allow RecoverPro to access your camera for visit photos"
         }
       ],
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash.png",
+          "image": "./assets/images/splash-icon.png",
           "resizeMode": "cover",
           "dark": {
-            "image": "./assets/images/splash.png"
+            "image": "./assets/images/splash-icon.png"
           }
         }
       ]

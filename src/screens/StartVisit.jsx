@@ -2,14 +2,14 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    ActivityIndicator, Alert, AppState, Dimensions, Image,
+    ActivityIndicator, Alert, Dimensions, Image,
     Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { fieldExecutiveService, visitLogService } from '../context/Api';
-import AsyncStorage from '@react-native-async-storage/async-storage';   
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 
@@ -26,7 +26,7 @@ const ENUMS = {
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: '#f8fafc' },
-    header: { paddingHorizontal: 16, paddingVertical: 16, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e5e7eb', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    header: { paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e5e7eb', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
     headerTitle: { fontSize: 20, fontWeight: '700', color: '#0f172a' },
     backBtn: { paddingHorizontal: 8, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 4 },
     backBtnText: { fontSize: 14, fontWeight: '600', color: '#64748b' },
@@ -45,6 +45,7 @@ const styles = StyleSheet.create({
     detailBannerText: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
 
     addressContainer: { paddingHorizontal: 16, paddingVertical: 20 },
+    addressBannerLabel: { fontSize: 11, fontWeight: '600', color: '#e0e7ff', marginBottom: 6 },
     addressBanner: { backgroundColor: '#3b82f6', borderRadius: 12, paddingVertical: 16, paddingHorizontal: 16, marginBottom: 20 },
     addressBannerText: { fontSize: 18, fontWeight: '700', color: '#ffffff' },
     addressItem: { backgroundColor: '#ffffff', borderRadius: 8, borderWidth: 1, borderColor: '#e5e7eb', paddingVertical: 14, paddingHorizontal: 14, marginBottom: 14 },
@@ -98,19 +99,18 @@ const styles = StyleSheet.create({
 });
 
 export default function StartVisit({ allocation, onBack }) {
+    const { apiClient } = useAuth();
     const [screen, setScreen] = useState('details'); // 'details' | 'addresses' | 'form'
+    const [caseDetails, setCaseDetails] = useState(null);
     const [addresses, setAddresses] = useState([]);
     const [selectedAddress, setSelectedAddress] = useState(null);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const [success, setSuccess] = useState(null);
     const [customerPhoto, setCustomerPhoto] = useState(null);
     const [gpsLocation, setGpsLocation] = useState(null);
     const [gpsLoading, setGpsLoading] = useState(false);
-    const ignoreNextResume = useRef(false);
-
-
     const [formData, setFormData] = useState({
         disp: null,
         contactability: null,
@@ -127,50 +127,50 @@ export default function StartVisit({ allocation, onBack }) {
 
     const photoRef = useRef(null);
 
+    // Fetch case details on component mount
+    useEffect(() => {
+        fetchCaseDetails();
+    }, [allocation?.loanNumber]);
+
     useEffect(() => {
         if (screen === 'addresses') {
             fetchAddresses();
         }
     }, [screen]);
 
-    useEffect(() => {
-        // Restore photo from ref if component re-mounted
-        if (photoRef.current && !customerPhoto) {
-            setCustomerPhoto(photoRef.current);
+    const fetchCaseDetails = async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            // Fetch full case details from backend
+            const response = await apiClient.get(`/fe/cases`);
+            const allCases = response.data;
+            
+            // Find the matching case by loan number
+            const matchedCase = allCases.find(c => c.loanNumber === allocation?.loanNumber);
+            
+            if (matchedCase) {
+                setCaseDetails(matchedCase);
+            } else {
+                setError('Case details not found');
+                setCaseDetails(null);
+            }
+        } catch (err) {
+            console.error('Fetch case details error:', err);
+            setError('Error loading case details');
+            setCaseDetails(null);
+        } finally {
+            setLoading(false);
         }
-    }, [customerPhoto]);
-
-
-    useEffect(() => {
-        const subscription = AppState.addEventListener('change', (state) => {
-            // Properly handle app state changes from camera
-            if (state === 'active') {
-                if (ignoreNextResume.current) {
-                    // Swallow the resume caused by camera
-                    ignoreNextResume.current = false;
-                }
-            }
-        });
-
-        return () => {
-            if (subscription) {
-                subscription.remove();
-            }
-        };
-    }, []);
-
-
+    };
 
     const fetchAddresses = async () => {
         setLoading(true);
         setError(null);
         try {
-            // ✅ Use fieldExecutiveService instead of direct fetch
-            const response = await fieldExecutiveService.getVisitAddresses(allocation.loanNumber);
-            const data = response.data;
-            const addressList = Array.isArray(data) ? data : [];
+            const response = await apiClient.get(`/fe/cases/${allocation.loanNumber}/addresses`);
+            const addressList = Array.isArray(response.data) ? response.data : [];
 
-            // Convert string addresses to address objects
             const formattedAddresses = addressList.map((addr, idx) => ({
                 id: idx,
                 address: typeof addr === 'string' ? addr : addr.address || addr.visitAddress || '',
@@ -196,62 +196,36 @@ export default function StartVisit({ allocation, onBack }) {
         Linking.openURL(url).catch(() => Alert.alert('Error', 'Could not open Google Maps'));
     };
 
-    // Prevent unwanted navigation while photo is being captured
-    useFocusEffect(
-        React.useCallback(() => {
-            let isMounted = true;
-
-            return () => {
-                isMounted = false;
-                // Component is unfocused
-                if (ignoreNextResume.current) {
-                    ignoreNextResume.current = false;
-                }
-            };
-        }, [])
-    );
-
-
     const handlePickPhoto = async () => {
         try {
-            // Request camera permissions
             const { status } = await ImagePicker.requestCameraPermissionsAsync();
-            
+
             if (status !== 'granted') {
                 Alert.alert('Permission Denied', 'Camera permission is required to take photos');
                 return;
             }
 
-            // Mark that we're opening camera
-            ignoreNextResume.current = true;
-
             try {
                 const result = await ImagePicker.launchCameraAsync({
-                    mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                    mediaTypes: ['images'],
                     quality: 0.8,
                     allowsEditing: false,
                     aspect: [4, 3],
-                    exif: false, // Don't include EXIF data to reduce file size
+                    exif: false,
                 });
 
-                // User cancelled
                 if (result.canceled) {
-                    ignoreNextResume.current = false;
                     return;
                 }
 
-                // Handle results safely
                 if (!result.assets || result.assets.length === 0) {
-                    ignoreNextResume.current = false;
                     setError('No photo was captured');
                     return;
                 }
 
                 const asset = result.assets[0];
 
-                // Validate asset
                 if (!asset.uri) {
-                    ignoreNextResume.current = false;
                     setError('Invalid photo data');
                     return;
                 }
@@ -264,31 +238,20 @@ export default function StartVisit({ allocation, onBack }) {
                     height: asset.height,
                 };
 
-                // Store in ref
                 photoRef.current = photoObj;
-
-                // Update state
                 setCustomerPhoto(photoObj);
                 setError(null);
-
-                // Reset flag after successful capture
-                ignoreNextResume.current = false;
 
                 console.log('Photo captured successfully:', photoObj.uri);
             } catch (cameraError) {
                 console.error('Camera launch error:', cameraError);
-                ignoreNextResume.current = false;
                 setError(`Camera error: ${cameraError.message}`);
             }
         } catch (err) {
             console.error('Photo picker error:', err);
-            ignoreNextResume.current = false;
             setError(`Failed to access camera: ${err.message}`);
         }
     };
-
-
-
 
     const captureGPSLocation = async () => {
         setGpsLoading(true);
@@ -309,7 +272,6 @@ export default function StartVisit({ allocation, onBack }) {
                 latitude: location.coords.latitude,
                 longitude: location.coords.longitude,
                 accuracy: location.coords.accuracy,
-                altitude: location.coords.altitude,
             };
 
             setGpsLocation(gps);
@@ -344,11 +306,10 @@ export default function StartVisit({ allocation, onBack }) {
 
             const formDataObj = new FormData();
             formDataObj.append('loanNumber', allocation.loanNumber);
-            // Only append allocationId if it's valid (not undefined or null)
             if (allocation?.id) {
                 formDataObj.append('allocationId', allocation.id);
             }
-            formDataObj.append('visitDate', new Date().toISOString().split('T')[0]); // Today's date in YYYY-MM-DD format
+            formDataObj.append('visitDate', new Date().toISOString().split('T')[0]);
             if (selectedAddress?.id !== undefined) {
                 formDataObj.append('visitAddressId', selectedAddress.id);
             }
@@ -364,23 +325,20 @@ export default function StartVisit({ allocation, onBack }) {
             formDataObj.append('ptpDate', formData.ptpDate || '');
             formDataObj.append('fieldUpdateFeedback', formData.fieldUpdateFeedback || '');
 
-            // Add GPS location data
             if (gpsLocation) {
                 formDataObj.append('latitude', gpsLocation.latitude.toString());
                 formDataObj.append('longitude', gpsLocation.longitude.toString());
                 formDataObj.append('gpsAccuracy', gpsLocation.accuracy?.toString() || '');
-                formDataObj.append('gpsAltitude', gpsLocation.altitude?.toString() || '');
             }
 
-            // Add image/photo
             if (customerPhoto) {
                 formDataObj.append('image', {
                     uri: customerPhoto.uri,
                     name: customerPhoto.fileName || 'visit-photo.jpg',
                     type: 'image/jpeg',
                 });
-
             }
+
             const API_BASE_URL = 'https://spectacular-light-production-e117.up.railway.app/api';
 
             const submitResponse = await fetch(`${API_BASE_URL}/visit-logs`, {
@@ -407,12 +365,23 @@ export default function StartVisit({ allocation, onBack }) {
         }
     };
 
+    // LOADING SCREEN
+    if (loading && !caseDetails) {
+        return (
+            <SafeAreaView style={styles.safeArea}>
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color="#3b82f6" />
+                    <Text style={{ marginTop: 12, color: '#64748b' }}>Loading case details...</Text>
+                </View>
+            </SafeAreaView>
+        );
+    }
+
     // CASE DETAILS SCREEN
     if (screen === 'details') {
         return (
             <SafeAreaView style={styles.safeArea}>
                 <View style={styles.header}>
-                    <Text style={styles.headerTitle}>Case Details</Text>
                     <TouchableOpacity style={styles.backBtn} onPress={onBack}>
                         <Icon name="chevron-left" size={20} color="#64748b" />
                         <Text style={styles.backBtnText}>Back</Text>
@@ -421,7 +390,7 @@ export default function StartVisit({ allocation, onBack }) {
                 <ScrollView style={styles.scrollContainer}>
                     <View style={styles.loanBanner}>
                         <Text style={styles.loanBannerLabel}>LOAN NUMBER</Text>
-                        <Text style={styles.loanNumber}>{allocation?.loanNumber || 'N/A'}</Text>
+                        <Text style={styles.loanNumber}>{caseDetails?.loanNumber || 'N/A'}</Text>
                     </View>
 
                     {error && <View style={styles.errorMsg}><Icon name="alert-circle" size={16} color="#dc2626" /><Text style={styles.errorText}>{error}</Text></View>}
@@ -429,63 +398,89 @@ export default function StartVisit({ allocation, onBack }) {
                     <View style={styles.detailRow}>
                         <View style={styles.detailCard}>
                             <Text style={styles.detailLabel}>SEGMENT</Text>
-                            <Text style={styles.detailValue}>{allocation?.segment || 'N/A'}</Text>
-                        </View>
-                        <View style={styles.detailCard}>
-                            <Text style={styles.detailLabel}>PRODUCT</Text>
-                            <Text style={styles.detailValue}>{allocation?.product || 'N/A'}</Text>
-                        </View>
-                        <View style={styles.detailCard}>
-                            <Text style={styles.detailLabel}>STATE</Text>
-                            <Text style={styles.detailValue}>{allocation?.state || 'N/A'}</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.detailRow}>
-                        <View style={styles.detailCard}>
-                            <Text style={styles.detailLabel}>BRANCH</Text>
-                            <Text style={styles.detailValue}>{allocation?.branch || 'N/A'}</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.segment || 'N/A'}</Text>
                         </View>
                         <View style={styles.detailCard}>
                             <Text style={styles.detailLabel}>LOCATION</Text>
-                            <Text style={styles.detailValue}>{allocation?.location || 'N/A'}</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.location || 'N/A'}</Text>
                         </View>
                         <View style={styles.detailCard}>
                             <Text style={styles.detailLabel}>LOAN NUMBER</Text>
-                            <Text style={styles.detailValue}>{allocation?.loanNumber || 'N/A'}</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.loanNumber || 'N/A'}</Text>
                         </View>
                     </View>
 
                     <View style={styles.detailRow}>
                         <View style={styles.detailCard}>
                             <Text style={styles.detailLabel}>CUSTOMER NAME</Text>
-                            <Text style={styles.detailValue}>{allocation?.customerName || 'N/A'}</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.customerName || 'N/A'}</Text>
+                        </View>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>MOBILE</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.mobile || 'N/A'}</Text>
                         </View>
                         <View style={styles.detailCard}>
                             <Text style={styles.detailLabel}>POS IN CR</Text>
-                            <Text style={styles.detailValue}>{allocation?.posInCr || 'N/A'}</Text>
-                        </View>
-                        <View style={styles.detailCard}>
-                            <Text style={styles.detailLabel}>AMOUNT</Text>
-                            <Text style={styles.detailValue}>₹{allocation?.amount || '0'}</Text>
+                            <Text style={styles.detailValue}>₹{caseDetails?.posInCr?.toFixed(2) || '0'}</Text>
                         </View>
                     </View>
 
                     <View style={styles.detailRow}>
                         <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>POS AMOUNT</Text>
+                            <Text style={styles.detailValue}>₹{caseDetails?.posAmount?.toFixed(2) || '0'}</Text>
+                        </View>
+                        <View style={styles.detailCard}>
                             <Text style={styles.detailLabel}>EMI</Text>
-                            <Text style={styles.detailValue}>{allocation?.emi || 'N/A'}</Text>
+                            <Text style={styles.detailValue}>₹{caseDetails?.emi || '0'}</Text>
                         </View>
                         <View style={styles.detailCard}>
-                            <Text style={styles.detailLabel}>BKT</Text>
-                            <Text style={styles.detailValue}>{allocation?.bkt || '-'}</Text>
-                        </View>
-                        <View style={styles.detailCard}>
-                            <Text style={styles.detailLabel}>MOBILE</Text>
-                            <Text style={styles.detailValue}>{allocation?.mobile || 'N/A'}</Text>
+                            <Text style={styles.detailLabel}>EMI OVERDUE</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.emiOverdue || '0'}</Text>
                         </View>
                     </View>
 
+                    <View style={styles.detailRow}>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>EMI DUE COUNT</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.emiDueCount || '0'}</Text>
+                        </View>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>BKT TAG</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.bktTag || 'N/A'}</Text>
+                        </View>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>OPENING BUCKET</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.openingBucket || 'N/A'}</Text>
+                        </View>
+                    </View>
+
+                    <View style={styles.detailRow}>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>SECURITIZATION</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.securitization || 'N/A'}</Text>
+                        </View>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>ASHV DA/PTC</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.ashvDaPtc || 'N/A'}</Text>
+                        </View>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>WARRANT</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.warrant || 'N/A'}</Text>
+                        </View>
+                    </View>
+
+                    <View style={styles.detailRow}>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>CO-APPLICANT NAME</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.coApplicant1Name || 'N/A'}</Text>
+                        </View>
+                        <View style={styles.detailCard}>
+                            <Text style={styles.detailLabel}>CO-APPLICANT MOBILE</Text>
+                            <Text style={styles.detailValue}>{caseDetails?.coApplicant1Mobile || 'N/A'}</Text>
+                        </View>
+                        <View style={styles.detailCard} />
+                    </View>
 
 
                     <TouchableOpacity style={styles.footerBtn} onPress={() => setScreen('addresses')}>
@@ -502,7 +497,6 @@ export default function StartVisit({ allocation, onBack }) {
         return (
             <SafeAreaView style={styles.safeArea}>
                 <View style={styles.header}>
-                    <Text style={styles.headerTitle}>Visit Addresses</Text>
                     <TouchableOpacity style={styles.backBtn} onPress={() => setScreen('details')}>
                         <Icon name="chevron-left" size={20} color="#64748b" />
                         <Text style={styles.backBtnText}>Back</Text>
@@ -510,7 +504,8 @@ export default function StartVisit({ allocation, onBack }) {
                 </View>
                 <ScrollView style={styles.addressContainer}>
                     <View style={styles.addressBanner}>
-                        <Text style={styles.addressBannerText}>{allocation?.loanNumber || 'N/A'}</Text>
+                        <Text style={styles.addressBannerLabel}>LOAN NUMBER</Text>
+                        <Text style={styles.addressBannerText}>{caseDetails?.loanNumber || 'N/A'}</Text>
                     </View>
 
                     {error && <View style={styles.errorMsg}><Icon name="alert-circle" size={16} color="#dc2626" /><Text style={styles.errorText}>{error}</Text></View>}

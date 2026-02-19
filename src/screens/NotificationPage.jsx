@@ -11,7 +11,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 
-export default function NotificationPage() {
+export default function NotificationPage({ navigation }) {
   const { apiClient } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -25,13 +25,35 @@ export default function NotificationPage() {
     return () => clearInterval(interval);
   }, [apiClient]);
 
+  // Setup header with close button for modal
+  useEffect(() => {
+    if (navigation) {
+      navigation.setOptions({
+        headerLeft: () => (
+          <TouchableOpacity 
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <MaterialCommunityIcons name="close" size={24} color="#2563eb" />
+          </TouchableOpacity>
+        ),
+        headerTitle: 'Notifications',
+        headerTitleAlign: 'left',
+      });
+    }
+  }, [navigation]);
+
   const fetchNotifications = async () => {
     try {
       setError(null);
-      const response = await apiClient.get('/notifications/me');
-      console.log('Notifications response:', response.data);
+      
+      // Fetch notifications and unread count in parallel
+      const [notifResponse, countResponse] = await Promise.all([
+        apiClient.get('/notifications/me'),
+        apiClient.get('/notifications/me/unread-count'),
+      ]);
 
-      const notifs = (response.data || []).map((item, index) => ({
+      const notifs = (notifResponse.data || []).map((item, index) => ({
         id: item.id?.toString() || `notif-${index}`,
         title: item.title || 'Notification',
         message: item.message || item.description || '',
@@ -41,16 +63,20 @@ export default function NotificationPage() {
       }));
 
       setNotifications(notifs);
-
-      try {
-        const countResponse = await apiClient.get('/notifications/me/unread-count');
-        const count = typeof countResponse.data === 'number' ? countResponse.data : 0;
-        setUnreadCount(count);
-      } catch (err) {
-        console.warn('Could not fetch unread count:', err);
-        const unreadNotifs = notifs.filter((n) => !n.read).length;
-        setUnreadCount(unreadNotifs);
+      
+      // IMPROVED: Better handling of unread count response
+      // Try multiple response patterns to handle different API formats
+      let count = 0;
+      if (typeof countResponse.data === 'number') {
+        count = countResponse.data;
+      } else if (typeof countResponse.data?.unreadCount === 'number') {
+        count = countResponse.data.unreadCount;
+      } else if (typeof countResponse.data?.count === 'number') {
+        count = countResponse.data.count;
       }
+      
+      setUnreadCount(Math.max(0, count));
+      
     } catch (err) {
       console.error('Error fetching notifications:', err);
 
@@ -76,13 +102,17 @@ export default function NotificationPage() {
 
   const markAsRead = async (notificationId) => {
     try {
+      // IMPROVED: Wait for API success before updating UI
       await apiClient.patch(`/notifications/me/read/${notificationId}`);
 
+      // Update UI only after successful API call
       setNotifications((prev) =>
         prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
       );
 
+      // Decrement unread count with bounds checking
       setUnreadCount((prev) => Math.max(0, prev - 1));
+      
     } catch (err) {
       console.error('Error marking notification as read:', err);
     }
@@ -90,10 +120,13 @@ export default function NotificationPage() {
 
   const markAllAsRead = async () => {
     try {
+      // IMPROVED: Wait for API success before updating UI
       await apiClient.patch('/notifications/me/read-all');
 
+      // Update UI only after successful API call
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       setUnreadCount(0);
+      
     } catch (err) {
       console.error('Error marking all as read:', err);
     }
@@ -201,17 +234,7 @@ export default function NotificationPage() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        {unreadCount > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </Text>
-          </View>
-        )}
-      </View>
-
+      {/* Error Alert */}
       {error && (
         <View style={styles.errorContainer}>
           <MaterialCommunityIcons name="alert-circle" size={18} color="#dc2626" />
@@ -219,6 +242,7 @@ export default function NotificationPage() {
         </View>
       )}
 
+      {/* Notifications List */}
       <FlatList
         data={notifications}
         renderItem={({ item }) => <NotificationCard notification={item} />}
@@ -234,10 +258,13 @@ export default function NotificationPage() {
         }
       />
 
+      {/* Mark All as Read Button */}
       {notifications.some((n) => !n.read) && (
-        <TouchableOpacity style={styles.markAllBtn} onPress={markAllAsRead}>
-          <Text style={styles.markAllText}>Mark all as read</Text>
-        </TouchableOpacity>
+        <View style={styles.bottomButtonContainer}>
+          <TouchableOpacity style={styles.markAllBtn} onPress={markAllAsRead}>
+            <Text style={styles.markAllText}>Mark all as read</Text>
+          </TouchableOpacity>
+        </View>
       )}
     </View>
   );
@@ -256,36 +283,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 14,
     color: '#64748b',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  badge: {
-    backgroundColor: '#ef4444',
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#fff',
-  },
-  badgeText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 12,
   },
   errorContainer: {
     margin: 16,
@@ -307,7 +304,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 20,
     paddingVertical: 12,
-    paddingBottom: 80,
+    paddingBottom: 20,
   },
   card: {
     borderRadius: 12,
@@ -316,11 +313,16 @@ const styles = StyleSheet.create({
     borderColor: '#e5e7eb',
     borderLeftWidth: 4,
     overflow: 'hidden',
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
   cardContent: {
     flexDirection: 'row',
     padding: 16,
-    gap: 12,
     alignItems: 'flex-start',
   },
   iconContainer: {
@@ -329,7 +331,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    flex: 0,
+    marginRight: 12,
   },
   textContainer: {
     flex: 1,
@@ -355,7 +357,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#2563eb',
     marginLeft: 8,
-    flex: 0,
   },
   emptyState: {
     alignItems: 'center',
@@ -373,9 +374,15 @@ const styles = StyleSheet.create({
     color: '#94a3b8',
     marginTop: 4,
   },
+  bottomButtonContainer: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    paddingBottom: 20,
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
   markAllBtn: {
-    marginHorizontal: 20,
-    marginBottom: 20,
     paddingVertical: 12,
     paddingHorizontal: 16,
     backgroundColor: '#f0f9ff',
