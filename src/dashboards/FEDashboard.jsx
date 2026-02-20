@@ -373,37 +373,48 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
 
-  statCard: {
-    backgroundColor: '#ffffff',
-    flex: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-  },
-
-  statCardTop: {
-    marginBottom: 0,
-  },
-
-  statCardImage: {
-    width: '45%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-
   statLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748b',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
     marginBottom: 4,
+    flexShrink: 1,             // allow shrinking if needed
+    flexWrap: 'wrap',          // allow wrapping
+    includeFontPadding: false, // better vertical alignment
+    textAlign: 'left',
   },
 
   statValue: {
     fontSize: 26,
     fontWeight: '700',
     color: '#0f172a',
+    flexShrink: 1,             // allow shrinking
+    flexWrap: 'wrap',          // allow wrapping
+    textAlign: 'left',
   },
+
+  // Optional: Prevent breaking words
+  statCard: {
+    flex: 1,
+    flexDirection: 'column',
+    justifyContent: 'center',
+    overflow: 'hidden',
+
+  },
+
+
+
+  statCardTop: {
+    marginBottom: 0,
+  },
+
+  statCardImage: {
+    width: '50%',
+    height: '150%',
+    resizeMode: 'cover',
+  },
+
+
 
   statIconBox: {
     position: 'absolute',

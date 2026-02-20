@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator, Alert, Dimensions, Image,
     Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View
@@ -111,6 +111,7 @@ export default function StartVisit({ allocation, onBack }) {
     const [customerPhoto, setCustomerPhoto] = useState(null);
     const [gpsLocation, setGpsLocation] = useState(null);
     const [gpsLoading, setGpsLoading] = useState(false);
+    const [cameraOpen, setCameraOpen] = useState(false);
     const [formData, setFormData] = useState({
         disp: null,
         contactability: null,
@@ -126,50 +127,122 @@ export default function StartVisit({ allocation, onBack }) {
     });
 
     const photoRef = useRef(null);
+    const isMountedRef = useRef(true);
 
-    // Fetch case details on component mount
+    // ============================================================
+    // LIFECYCLE LOGGING
+    // ============================================================
     useEffect(() => {
+        const timestamp = new Date().toISOString();
+        console.log(`\n🟢 [COMPONENT_LIFECYCLE] Component MOUNTED - ${timestamp}`);
+        console.log(`📋 [COMPONENT_LIFECYCLE] Allocation:`, allocation?.loanNumber);
+        
+        return () => {
+            const unmountTime = new Date().toISOString();
+            console.log(`\n🔴 [COMPONENT_LIFECYCLE] Component UNMOUNTED - ${unmountTime}`);
+            isMountedRef.current = false;
+        };
+    }, []);
+
+    // ============================================================
+    // SCREEN CHANGE LOGGING
+    // ============================================================
+    useEffect(() => {
+        console.log(`\n📱 [SCREEN_CHANGE] Screen changed to: "${screen}" at ${new Date().toISOString()}`);
+        if (cameraOpen) {
+            console.warn(`⚠️ [SCREEN_CHANGE] WARNING: Camera was open when screen changed to "${screen}"`);
+        }
+    }, [screen]);
+
+    // ============================================================
+    // PHOTO STATE LOGGING
+    // ============================================================
+    useEffect(() => {
+        if (customerPhoto) {
+            console.log(`✅ [PHOTO_STATE] Photo captured:`, {
+                uri: customerPhoto.uri,
+                fileName: customerPhoto.fileName,
+                size: `${customerPhoto.width}x${customerPhoto.height}`,
+                timestamp: new Date().toISOString(),
+            });
+        } else {
+            console.log(`🗑️ [PHOTO_STATE] Photo cleared at ${new Date().toISOString()}`);
+        }
+    }, [customerPhoto]);
+
+    // ============================================================
+    // FORM DATA LOGGING
+    // ============================================================
+    useEffect(() => {
+        console.log(`📝 [FORM_DATA] Form data updated:`, {
+            disp: formData.disp,
+            contactability: formData.contactability,
+            timestamp: new Date().toISOString(),
+        });
+    }, [formData]);
+
+    // ============================================================
+    // FETCH CASE DETAILS ON MOUNT
+    // ============================================================
+    useEffect(() => {
+        console.log(`\n🔄 [FETCH] Fetching case details for loan: ${allocation?.loanNumber}`);
         fetchCaseDetails();
     }, [allocation?.loanNumber]);
 
     useEffect(() => {
         if (screen === 'addresses') {
+            console.log(`\n🔄 [FETCH] Screen changed to addresses, fetching address list`);
             fetchAddresses();
         }
     }, [screen]);
 
+    // ============================================================
+    // FETCH FUNCTIONS
+    // ============================================================
     const fetchCaseDetails = async () => {
+        const startTime = new Date().toISOString();
+        console.log(`\n⏱️ [API_CALL] fetchCaseDetails started at ${startTime}`);
+        
         setLoading(true);
         setError(null);
         try {
-            // Fetch full case details from backend
+            console.log(`📡 [API_CALL] Requesting: GET /fe/cases`);
             const response = await apiClient.get(`/fe/cases`);
             const allCases = response.data;
+            console.log(`✅ [API_CALL] Received ${allCases?.length} cases from API`);
             
-            // Find the matching case by loan number
             const matchedCase = allCases.find(c => c.loanNumber === allocation?.loanNumber);
             
             if (matchedCase) {
+                console.log(`✅ [FETCH] Case details found for loan: ${allocation?.loanNumber}`);
                 setCaseDetails(matchedCase);
             } else {
+                console.warn(`⚠️ [FETCH] Case not found for loan: ${allocation?.loanNumber}`);
                 setError('Case details not found');
                 setCaseDetails(null);
             }
         } catch (err) {
-            console.error('Fetch case details error:', err);
+            console.error(`❌ [FETCH] Error fetching case details:`, err.message);
             setError('Error loading case details');
             setCaseDetails(null);
         } finally {
             setLoading(false);
+            const endTime = new Date().toISOString();
+            console.log(`⏱️ [API_CALL] fetchCaseDetails ended at ${endTime}\n`);
         }
     };
 
     const fetchAddresses = async () => {
+        const startTime = new Date().toISOString();
+        console.log(`\n⏱️ [API_CALL] fetchAddresses started at ${startTime}`);
+        
         setLoading(true);
         setError(null);
         try {
+            console.log(`📡 [API_CALL] Requesting: GET /fe/cases/${allocation.loanNumber}/addresses`);
             const response = await apiClient.get(`/fe/cases/${allocation.loanNumber}/addresses`);
             const addressList = Array.isArray(response.data) ? response.data : [];
+            console.log(`✅ [API_CALL] Received ${addressList.length} addresses`);
 
             const formattedAddresses = addressList.map((addr, idx) => ({
                 id: idx,
@@ -178,92 +251,182 @@ export default function StartVisit({ allocation, onBack }) {
             }));
 
             if (formattedAddresses.length > 0) {
+                console.log(`✅ [FETCH] Formatted ${formattedAddresses.length} addresses`);
                 setAddresses(formattedAddresses);
             } else {
+                console.warn(`⚠️ [FETCH] No addresses found`);
                 setError('No addresses found for this loan');
             }
         } catch (err) {
+            console.error(`❌ [FETCH] Error fetching addresses:`, err.message);
             setError('Error fetching addresses. Please try again');
-            console.error('Fetch addresses error:', err);
         } finally {
             setLoading(false);
+            const endTime = new Date().toISOString();
+            console.log(`⏱️ [API_CALL] fetchAddresses ended at ${endTime}\n`);
         }
     };
 
-    const openGoogleMaps = (address) => {
-        const encodedAddress = encodeURIComponent(address);
-        const url = `https://maps.google.com/?q=${encodedAddress}`;
-        Linking.openURL(url).catch(() => Alert.alert('Error', 'Could not open Google Maps'));
-    };
+    // ============================================================
+    // CAMERA HANDLER - FULL DEBUG VERSION
+    // ============================================================
+    const handlePickPhoto = useCallback(async () => {
+        const callTimestamp = new Date().toISOString();
+        console.log(`\n${'='.repeat(60)}`);
+        console.log(`🎥 [CAMERA] handlePickPhoto CALLED at ${callTimestamp}`);
+        console.log(`📊 [CAMERA] Component mounted: ${isMountedRef.current}`);
+        console.log(`📊 [CAMERA] Current screen: ${screen}`);
+        console.log(`${'='.repeat(60)}\n`);
 
-    const handlePickPhoto = async () => {
+        if (!isMountedRef.current) {
+            console.warn(`⚠️ [CAMERA] Component not mounted, aborting camera operation`);
+            return;
+        }
+
+        setCameraOpen(true);
+        console.log(`📌 [CAMERA] Set cameraOpen to TRUE`);
+
         try {
+            console.log(`🔐 [CAMERA] Requesting camera permissions...`);
+            const permissionStartTime = new Date().toISOString();
+            
             const { status } = await ImagePicker.requestCameraPermissionsAsync();
+            
+            const permissionEndTime = new Date().toISOString();
+            console.log(`🔐 [CAMERA] Permission status: "${status}" (took ${new Date(permissionEndTime) - new Date(permissionStartTime)}ms)`);
 
             if (status !== 'granted') {
+                console.warn(`❌ [CAMERA] Camera permission DENIED by user`);
+                setCameraOpen(false);
                 Alert.alert('Permission Denied', 'Camera permission is required to take photos');
                 return;
             }
 
-            try {
-                const result = await ImagePicker.launchCameraAsync({
-                    mediaTypes: ['images'],
-                    quality: 0.8,
-                    allowsEditing: false,
-                    aspect: [4, 3],
-                    exif: false,
-                });
+            console.log(`✅ [CAMERA] Permission GRANTED`);
+            console.log(`📸 [CAMERA] Launching camera...\n`);
+            
+            const cameraStartTime = new Date().toISOString();
+            const result = await ImagePicker.launchCameraAsync({
+                mediaTypes: ['images'],
+                quality: 0.8,
+                allowsEditing: false,
+                // aspect: [4, 3],  // ❌ REMOVED - was causing issues
+                exif: false,
+            });
 
-                if (result.canceled) {
-                    return;
-                }
+            const cameraEndTime = new Date().toISOString();
+            const cameraDuration = new Date(cameraEndTime) - new Date(cameraStartTime);
+            console.log(`⏱️ [CAMERA] Camera session duration: ${cameraDuration}ms`);
+            console.log(`📊 [CAMERA] Result received:`);
+            console.log(`   - Canceled: ${result.canceled}`);
+            console.log(`   - Assets count: ${result.assets?.length || 0}`);
 
-                if (!result.assets || result.assets.length === 0) {
-                    setError('No photo was captured');
-                    return;
-                }
+            if (result.canceled) {
+                console.log(`ℹ️ [CAMERA] User CANCELLED camera`);
+                setCameraOpen(false);
+                return;
+            }
 
-                const asset = result.assets[0];
+            if (!result.assets || result.assets.length === 0) {
+                console.warn(`❌ [CAMERA] No assets in result`);
+                setCameraOpen(false);
+                setError('No photo was captured');
+                return;
+            }
 
-                if (!asset.uri) {
-                    setError('Invalid photo data');
-                    return;
-                }
+            const asset = result.assets[0];
+            console.log(`📸 [CAMERA] Asset details:`, {
+                uri: asset.uri?.substring(0, 50) + '...',
+                width: asset.width,
+                height: asset.height,
+                type: asset.type,
+            });
 
-                const photoObj = {
-                    uri: asset.uri,
-                    fileName: 'visit-photo.jpg',
-                    type: 'image/jpeg',
-                    width: asset.width,
-                    height: asset.height,
-                };
+            if (!asset.uri) {
+                console.warn(`❌ [CAMERA] Asset URI is missing`);
+                setCameraOpen(false);
+                setError('Invalid photo data');
+                return;
+            }
 
-                photoRef.current = photoObj;
+            const photoObj = {
+                uri: asset.uri,
+                fileName: 'visit-photo.jpg',
+                type: 'image/jpeg',
+                width: asset.width,
+                height: asset.height,
+            };
+
+            console.log(`💾 [CAMERA] Creating photoRef and updating state...`);
+            photoRef.current = photoObj;
+            
+            if (isMountedRef.current) {
                 setCustomerPhoto(photoObj);
                 setError(null);
-
-                console.log('Photo captured successfully:', photoObj.uri);
-            } catch (cameraError) {
-                console.error('Camera launch error:', cameraError);
-                setError(`Camera error: ${cameraError.message}`);
+                console.log(`✅ [CAMERA] State updated successfully`);
+            } else {
+                console.warn(`⚠️ [CAMERA] Component unmounted before state update`);
             }
-        } catch (err) {
-            console.error('Photo picker error:', err);
-            setError(`Failed to access camera: ${err.message}`);
+
+            setCameraOpen(false);
+            console.log(`\n${'='.repeat(60)}`);
+            console.log(`✅ [CAMERA] PHOTO CAPTURE COMPLETED SUCCESSFULLY`);
+            console.log(`🎥 File: ${photoObj.fileName}`);
+            console.log(`📐 Dimensions: ${photoObj.width}x${photoObj.height}`);
+            console.log(`${'='.repeat(60)}\n`);
+
+        } catch (cameraError) {
+            console.error(`\n${'='.repeat(60)}`);
+            console.error(`❌ [CAMERA] CAMERA ERROR OCCURRED`);
+            console.error(`Error Message: ${cameraError.message}`);
+            console.error(`Error Code: ${cameraError.code}`);
+            console.error(`Error Name: ${cameraError.name}`);
+            console.error(`Stack:`, cameraError.stack);
+            console.error(`${'='.repeat(60)}\n`);
+            
+            setCameraOpen(false);
+            setError(`Camera error: ${cameraError.message}`);
+            Alert.alert('Camera Error', cameraError.message);
         }
+    }, [screen]);
+
+    // ============================================================
+    // GOOGLE MAPS HANDLER
+    // ============================================================
+    const openGoogleMaps = (address) => {
+        console.log(`\n🗺️ [MAPS] Opening Google Maps for address:`, address?.substring(0, 50));
+        const encodedAddress = encodeURIComponent(address);
+        const url = `https://maps.google.com/?q=${encodedAddress}`;
+        Linking.openURL(url).catch(() => {
+            console.error(`❌ [MAPS] Failed to open Google Maps`);
+            Alert.alert('Error', 'Could not open Google Maps');
+        });
     };
 
+    // ============================================================
+    // GPS HANDLER WITH REVERSE GEOCODING
+    // ============================================================
     const captureGPSLocation = async () => {
+        const gpsStartTime = new Date().toISOString();
+        console.log(`\n📍 [GPS] GPS capture started at ${gpsStartTime}`);
+        
         setGpsLoading(true);
         setError(null);
 
         try {
+            console.log(`🔐 [GPS] Requesting location permissions...`);
             const { status } = await Location.requestForegroundPermissionsAsync();
+            
             if (status !== 'granted') {
+                console.warn(`❌ [GPS] Location permission DENIED`);
                 Alert.alert('Permission denied', 'Location permission is required');
+                setGpsLoading(false);
                 return;
             }
 
+            console.log(`✅ [GPS] Location permission GRANTED`);
+            console.log(`📡 [GPS] Getting current position...`);
+            
             const location = await Location.getCurrentPositionAsync({
                 accuracy: Location.Accuracy.High,
             });
@@ -272,38 +435,104 @@ export default function StartVisit({ allocation, onBack }) {
                 latitude: location.coords.latitude,
                 longitude: location.coords.longitude,
                 accuracy: location.coords.accuracy,
+                altitude: location.coords.altitude,
+                timestamp: new Date().toISOString(), // 🔥 Capture timestamp
             };
+
+            console.log(`✅ [GPS] Location captured:`, {
+                latitude: gps.latitude.toFixed(4),
+                longitude: gps.longitude.toFixed(4),
+                accuracy: gps.accuracy?.toFixed(1) + 'm',
+                timestamp: gps.timestamp,
+            });
+
+            // 🔥 REVERSE GEOCODING - Get address from coordinates
+            console.log(`🗺️ [GPS] Attempting reverse geocoding...`);
+            try {
+                const reverseGeocode = await Location.reverseGeocodeAsync({
+                    latitude: gps.latitude,
+                    longitude: gps.longitude,
+                });
+
+                if (reverseGeocode && reverseGeocode.length > 0) {
+                    const address = reverseGeocode[0];
+                    const addressString = [
+                        address.street,
+                        address.city,
+                        address.region,
+                        address.country,
+                        address.postalCode
+                    ].filter(Boolean).join(', ');
+
+                    gps.address = addressString;
+                    console.log(`✅ [GPS] Address obtained:`, addressString.substring(0, 100) + '...');
+                } else {
+                    console.warn(`⚠️ [GPS] No address found from reverse geocoding`);
+                    gps.address = null;
+                }
+            } catch (geocodeError) {
+                console.warn(`⚠️ [GPS] Reverse geocoding failed:`, geocodeError.message);
+                gps.address = null; // Continue without address if geocoding fails
+            }
 
             setGpsLocation(gps);
 
             Alert.alert(
                 'Success',
-                `GPS captured\nLat: ${gps.latitude.toFixed(4)}\nLon: ${gps.longitude.toFixed(4)}`
+                `GPS captured\nLat: ${gps.latitude.toFixed(4)}\nLon: ${gps.longitude.toFixed(4)}\nAccuracy: ${gps.accuracy?.toFixed(1) || 'N/A'}m${gps.address ? '\nAddress: ' + gps.address.substring(0, 50) + '...' : ''}`
             );
+
+            const gpsEndTime = new Date().toISOString();
+            console.log(`⏱️ [GPS] GPS capture ended at ${gpsEndTime}\n`);
+
         } catch (err) {
-            console.error('GPS error:', err);
+            console.error(`❌ [GPS] Error:`, err.message);
             setError('Could not capture GPS location');
-            Alert.alert('Error', 'Failed to capture GPS location');
+            Alert.alert('Error', 'Failed to capture GPS location: ' + err.message);
         } finally {
             setGpsLoading(false);
         }
     };
 
+    // ============================================================
+    // SUBMIT VISIT HANDLER
+    // ============================================================
     const submitVisit = async () => {
+        const submitStartTime = new Date().toISOString();
+        console.log(`\n${'='.repeat(60)}`);
+        console.log(`📤 [SUBMIT] Visit submission started at ${submitStartTime}`);
+        console.log(`${'='.repeat(60)}\n`);
+
+        // Validation
         if (!customerPhoto) {
+            console.warn(`❌ [SUBMIT] Validation failed: No photo captured`);
             Alert.alert('Error', 'Please capture a photo');
             return;
         }
+
         if (!formData.disp || !formData.contactability || !formData.residenceStatus || !formData.classificationCode) {
+            console.warn(`❌ [SUBMIT] Validation failed: Missing required fields`);
+            console.log(`   - disp: ${formData.disp || 'MISSING'}`);
+            console.log(`   - contactability: ${formData.contactability || 'MISSING'}`);
+            console.log(`   - residenceStatus: ${formData.residenceStatus || 'MISSING'}`);
+            console.log(`   - classificationCode: ${formData.classificationCode || 'MISSING'}`);
             Alert.alert('Error', 'Please fill all required fields');
             return;
         }
 
+        console.log(`✅ [SUBMIT] All validations passed`);
+
         setSubmitting(true);
         try {
+            console.log(`🔐 [SUBMIT] Retrieving auth token...`);
             const token = await AsyncStorage.getItem('authToken');
-            if (!token) throw new Error('Authentication token not found');
+            if (!token) {
+                console.error(`❌ [SUBMIT] Auth token not found`);
+                throw new Error('Authentication token not found');
+            }
+            console.log(`✅ [SUBMIT] Auth token retrieved`);
 
+            console.log(`📝 [SUBMIT] Building FormData...`);
             const formDataObj = new FormData();
             formDataObj.append('loanNumber', allocation.loanNumber);
             if (allocation?.id) {
@@ -326,12 +555,19 @@ export default function StartVisit({ allocation, onBack }) {
             formDataObj.append('fieldUpdateFeedback', formData.fieldUpdateFeedback || '');
 
             if (gpsLocation) {
+                console.log(`📍 [SUBMIT] Adding GPS data...`);
                 formDataObj.append('latitude', gpsLocation.latitude.toString());
                 formDataObj.append('longitude', gpsLocation.longitude.toString());
                 formDataObj.append('gpsAccuracy', gpsLocation.accuracy?.toString() || '');
+                formDataObj.append('gpsAltitude', gpsLocation.altitude?.toString() || '');
+                if (gpsLocation.address) {
+                    console.log(`🗺️ [SUBMIT] Adding GPS address: ${gpsLocation.address.substring(0, 50)}...`);
+                    formDataObj.append('gpsAddress', gpsLocation.address);
+                }
             }
 
             if (customerPhoto) {
+                console.log(`🖼️ [SUBMIT] Adding photo...`);
                 formDataObj.append('image', {
                     uri: customerPhoto.uri,
                     name: customerPhoto.fileName || 'visit-photo.jpg',
@@ -339,8 +575,8 @@ export default function StartVisit({ allocation, onBack }) {
                 });
             }
 
+            console.log(`\n📡 [SUBMIT] Sending request to API...`);
             const API_BASE_URL = 'https://spectacular-light-production-e117.up.railway.app/api';
-
             const submitResponse = await fetch(`${API_BASE_URL}/visit-logs`, {
                 method: 'POST',
                 headers: {
@@ -350,14 +586,34 @@ export default function StartVisit({ allocation, onBack }) {
                 body: formDataObj,
             });
 
+            console.log(`📬 [SUBMIT] Response received:`);
+            console.log(`   - Status: ${submitResponse.status}`);
+            console.log(`   - StatusText: ${submitResponse.statusText}`);
+
             if (submitResponse.ok) {
+                console.log(`✅ [SUBMIT] Visit submitted SUCCESSFULLY`);
                 setSuccess('Visit submitted successfully!');
-                setTimeout(() => onBack(), 2000);
+                
+                const submitEndTime = new Date().toISOString();
+                console.log(`${'='.repeat(60)}`);
+                console.log(`✅ SUBMISSION COMPLETED at ${submitEndTime}`);
+                console.log(`${'='.repeat(60)}\n`);
+                
+                setTimeout(() => {
+                    console.log(`🔄 [SUBMIT] Navigating back to previous screen`);
+                    onBack();
+                }, 2000);
             } else {
                 const errorData = await submitResponse.text();
+                console.error(`❌ [SUBMIT] API returned error:`, errorData);
                 throw new Error(errorData || 'Failed to submit visit');
             }
         } catch (err) {
+            console.error(`\n${'='.repeat(60)}`);
+            console.error(`❌ [SUBMIT] SUBMISSION FAILED`);
+            console.error(`Error: ${err.message}`);
+            console.error(`${'='.repeat(60)}\n`);
+            
             setError(err.message);
             Alert.alert('Error', err.message);
         } finally {
@@ -365,7 +621,9 @@ export default function StartVisit({ allocation, onBack }) {
         }
     };
 
-    // LOADING SCREEN
+    // ============================================================
+    // RENDER: LOADING SCREEN
+    // ============================================================
     if (loading && !caseDetails) {
         return (
             <SafeAreaView style={styles.safeArea}>
@@ -377,7 +635,9 @@ export default function StartVisit({ allocation, onBack }) {
         );
     }
 
-    // CASE DETAILS SCREEN
+    // ============================================================
+    // RENDER: CASE DETAILS SCREEN
+    // ============================================================
     if (screen === 'details') {
         return (
             <SafeAreaView style={styles.safeArea}>
@@ -482,7 +742,6 @@ export default function StartVisit({ allocation, onBack }) {
                         <View style={styles.detailCard} />
                     </View>
 
-
                     <TouchableOpacity style={styles.footerBtn} onPress={() => setScreen('addresses')}>
                         <Icon name="map-marker" size={18} color="#ffffff" />
                         <Text style={styles.footerBtnText}>View Addresses</Text>
@@ -492,7 +751,9 @@ export default function StartVisit({ allocation, onBack }) {
         );
     }
 
-    // ADDRESSES SCREEN
+    // ============================================================
+    // RENDER: ADDRESSES SCREEN
+    // ============================================================
     if (screen === 'addresses') {
         return (
             <SafeAreaView style={styles.safeArea}>
@@ -538,6 +799,7 @@ export default function StartVisit({ allocation, onBack }) {
                                     <TouchableOpacity
                                         style={[styles.addressBtn, styles.addressBtnStart]}
                                         onPress={() => {
+                                            console.log(`\n🎯 [NAVIGATION] Starting visit for address: ${addr.address?.substring(0, 50)}`);
                                             setSelectedAddress(addr);
                                             setScreen('form');
                                         }}
@@ -559,12 +821,17 @@ export default function StartVisit({ allocation, onBack }) {
         );
     }
 
-    // FORM SCREEN
+    // ============================================================
+    // RENDER: FORM SCREEN
+    // ============================================================
     return (
         <SafeAreaView style={styles.safeArea}>
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Field Visit Form</Text>
-                <TouchableOpacity style={styles.backBtn} onPress={() => setScreen('addresses')}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => {
+                    console.log(`\n🔙 [NAVIGATION] Navigating back to addresses screen`);
+                    setScreen('addresses');
+                }}>
                     <Icon name="chevron-left" size={20} color="#64748b" />
                     <Text style={styles.backBtnText}>Back</Text>
                 </TouchableOpacity>
@@ -580,7 +847,10 @@ export default function StartVisit({ allocation, onBack }) {
                             <TouchableOpacity
                                 key={val}
                                 style={[styles.enumBtn, formData.disp === val && styles.enumBtnActive]}
-                                onPress={() => setFormData({ ...formData, disp: val })}
+                                onPress={() => {
+                                    console.log(`✏️ [FORM] Selected Disposition: ${val}`);
+                                    setFormData({ ...formData, disp: val });
+                                }}
                             >
                                 <Text style={[styles.enumBtnText, formData.disp === val && styles.enumBtnActiveText]}>{val}</Text>
                             </TouchableOpacity>
@@ -595,7 +865,10 @@ export default function StartVisit({ allocation, onBack }) {
                             <TouchableOpacity
                                 key={val}
                                 style={[styles.enumBtn, formData.contactability === val && styles.enumBtnActive]}
-                                onPress={() => setFormData({ ...formData, contactability: val })}
+                                onPress={() => {
+                                    console.log(`✏️ [FORM] Selected Contactability: ${val}`);
+                                    setFormData({ ...formData, contactability: val });
+                                }}
                             >
                                 <Text style={[styles.enumBtnText, formData.contactability === val && styles.enumBtnActiveText]}>{val}</Text>
                             </TouchableOpacity>
@@ -610,7 +883,10 @@ export default function StartVisit({ allocation, onBack }) {
                             <TouchableOpacity
                                 key={val}
                                 style={[styles.enumBtn, formData.residenceStatus === val && styles.enumBtnActive]}
-                                onPress={() => setFormData({ ...formData, residenceStatus: val })}
+                                onPress={() => {
+                                    console.log(`✏️ [FORM] Selected Residence Status: ${val}`);
+                                    setFormData({ ...formData, residenceStatus: val });
+                                }}
                             >
                                 <Text style={[styles.enumBtnText, formData.residenceStatus === val && styles.enumBtnActiveText]}>{val}</Text>
                             </TouchableOpacity>
@@ -625,7 +901,10 @@ export default function StartVisit({ allocation, onBack }) {
                             <TouchableOpacity
                                 key={val}
                                 style={[styles.enumBtn, formData.officeStatus === val && styles.enumBtnActive]}
-                                onPress={() => setFormData({ ...formData, officeStatus: val })}
+                                onPress={() => {
+                                    console.log(`✏️ [FORM] Selected Office Status: ${val}`);
+                                    setFormData({ ...formData, officeStatus: val });
+                                }}
                             >
                                 <Text style={[styles.enumBtnText, formData.officeStatus === val && styles.enumBtnActiveText]}>{val}</Text>
                             </TouchableOpacity>
@@ -640,7 +919,10 @@ export default function StartVisit({ allocation, onBack }) {
                             <TouchableOpacity
                                 key={val}
                                 style={[styles.enumBtn, formData.classificationCode === val && styles.enumBtnActive]}
-                                onPress={() => setFormData({ ...formData, classificationCode: val })}
+                                onPress={() => {
+                                    console.log(`✏️ [FORM] Selected Classification Code: ${val}`);
+                                    setFormData({ ...formData, classificationCode: val });
+                                }}
                             >
                                 <Text style={[styles.enumBtnText, formData.classificationCode === val && styles.enumBtnActiveText]}>{val}</Text>
                             </TouchableOpacity>
@@ -655,7 +937,10 @@ export default function StartVisit({ allocation, onBack }) {
                             <TouchableOpacity
                                 key={val}
                                 style={[styles.enumBtn, formData.projection === val && styles.enumBtnActive]}
-                                onPress={() => setFormData({ ...formData, projection: val })}
+                                onPress={() => {
+                                    console.log(`✏️ [FORM] Selected Projection: ${val}`);
+                                    setFormData({ ...formData, projection: val });
+                                }}
                             >
                                 <Text style={[styles.enumBtnText, formData.projection === val && styles.enumBtnActiveText]}>{val}</Text>
                             </TouchableOpacity>
@@ -670,7 +955,10 @@ export default function StartVisit({ allocation, onBack }) {
                             <TouchableOpacity
                                 key={val}
                                 style={[styles.enumBtn, formData.reasonForDefault === val && styles.enumBtnActive]}
-                                onPress={() => setFormData({ ...formData, reasonForDefault: val })}
+                                onPress={() => {
+                                    console.log(`✏️ [FORM] Selected Reason For Default: ${val}`);
+                                    setFormData({ ...formData, reasonForDefault: val });
+                                }}
                             >
                                 <Text style={[styles.enumBtnText, formData.reasonForDefault === val && styles.enumBtnActiveText]}>{val}</Text>
                             </TouchableOpacity>
@@ -685,7 +973,10 @@ export default function StartVisit({ allocation, onBack }) {
                             <TouchableOpacity
                                 key={val}
                                 style={[styles.enumBtn, formData.customerProfile === val && styles.enumBtnActive]}
-                                onPress={() => setFormData({ ...formData, customerProfile: val })}
+                                onPress={() => {
+                                    console.log(`✏️ [FORM] Selected Customer Profile: ${val}`);
+                                    setFormData({ ...formData, customerProfile: val });
+                                }}
                             >
                                 <Text style={[styles.enumBtnText, formData.customerProfile === val && styles.enumBtnActiveText]}>{val}</Text>
                             </TouchableOpacity>
@@ -701,7 +992,10 @@ export default function StartVisit({ allocation, onBack }) {
                                 style={styles.inputField}
                                 placeholder="DD/MM/YYYY"
                                 value={formData.ptpDate}
-                                onChangeText={text => setFormData({ ...formData, ptpDate: text })}
+                                onChangeText={text => {
+                                    console.log(`✏️ [FORM] PTP Date changed: ${text}`);
+                                    setFormData({ ...formData, ptpDate: text });
+                                }}
                             />
                         </View>
                         <View style={styles.inputHalf}>
@@ -711,7 +1005,10 @@ export default function StartVisit({ allocation, onBack }) {
                                 placeholder="Amount"
                                 keyboardType="numeric"
                                 value={formData.amount}
-                                onChangeText={text => setFormData({ ...formData, amount: text })}
+                                onChangeText={text => {
+                                    console.log(`✏️ [FORM] Amount changed: ${text}`);
+                                    setFormData({ ...formData, amount: text });
+                                }}
                             />
                         </View>
                     </View>
@@ -724,7 +1021,10 @@ export default function StartVisit({ allocation, onBack }) {
                         placeholder="Observations"
                         multiline
                         value={formData.fieldUpdateFeedback}
-                        onChangeText={text => setFormData({ ...formData, fieldUpdateFeedback: text })}
+                        onChangeText={text => {
+                            console.log(`✏️ [FORM] Feedback changed: ${text.substring(0, 30)}...`);
+                            setFormData({ ...formData, fieldUpdateFeedback: text });
+                        }}
                     />
                 </View>
 
@@ -760,8 +1060,16 @@ export default function StartVisit({ allocation, onBack }) {
                                 <Text style={styles.gpsCardValue}>Lat: {gpsLocation.latitude.toFixed(4)}</Text>
                                 <Text style={styles.gpsCardValue}>Lon: {gpsLocation.longitude.toFixed(4)}</Text>
                                 <Text style={styles.gpsCardValue}>Accuracy: {gpsLocation.accuracy?.toFixed(1) || 'N/A'}m</Text>
+                                {gpsLocation.address && (
+                                    <Text style={[styles.gpsCardValue, { marginTop: 8, color: '#0f172a', fontSize: 12 }]}>
+                                        📍 {gpsLocation.address.substring(0, 80)}
+                                    </Text>
+                                )}
                             </View>
-                            <TouchableOpacity onPress={() => captureGPSLocation()} disabled={gpsLoading}>
+                            <TouchableOpacity onPress={() => {
+                                console.log(`🔄 [GPS] Recapturing GPS location...`);
+                                captureGPSLocation();
+                            }} disabled={gpsLoading}>
                                 <Icon name="refresh" size={20} color="#3b82f6" />
                             </TouchableOpacity>
                         </View>

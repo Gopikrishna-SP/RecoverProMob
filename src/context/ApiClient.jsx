@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
 // ===== BACKEND URL =====
-const API_BASE_URL = 'https://spectacular-light-production-e117.up.railway.app/api';
+const API_BASE_URL = 'http://192.168.1.14:8080/api';
 
 console.log('📌 API Client initialized with base URL:', API_BASE_URL);
 

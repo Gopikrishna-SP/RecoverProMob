@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { visitLogService } from '../context/Api';
+import { useAuth } from '../context/AuthContext';
 
 // Try to load XLSX library for Excel export
 let XLSX = null;
@@ -406,7 +407,7 @@ const formatCellValue = (value, columnName) => {
 
   if (NUMERIC_COLUMNS.includes(columnName)) {
     if (typeof value === 'number') {
-      return value.toFixed(2);
+      return Math.round(value).toString();
     }
     return String(value);
   }
@@ -453,7 +454,7 @@ const exportToExcel = async (records, fileName) => {
         }
         // Format numbers
         else if (NUMERIC_COLUMNS.includes(col)) {
-          value = typeof value === 'number' ? parseFloat(value.toFixed(2)) : value;
+          value = typeof value === 'number' ? Math.round(value) : value;
         }
 
         row[COLUMN_HEADERS[col] || col] = value;
@@ -557,7 +558,7 @@ const convertToCSV = (records) => {
           if (DATE_COLUMNS.includes(col)) {
             value = value ? new Date(value).toLocaleString() : '';
           } else if (NUMERIC_COLUMNS.includes(col)) {
-            value = typeof value === 'number' ? value.toFixed(2) : value;
+            value = typeof value === 'number' ? Math.round(value) : value;
           }
 
           const escaped = String(value).replace(/"/g, '""');
@@ -578,6 +579,7 @@ const convertToCSV = (records) => {
 // ============================================================================
 
 const VisitPage = () => {
+  const { user } = useAuth();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -598,11 +600,23 @@ const VisitPage = () => {
         throw new Error('visitLogService is not available');
       }
 
-      if (typeof visitLogService.getAllVisitLogs !== 'function') {
-        throw new Error('visitLogService.getAllVisitLogs is not a function');
+      // Determine which API to call based on user role
+      const userRole = user?.role || user?.roles?.[0];
+      let apiMethod;
+
+      if (userRole === 'FIELD_EXECUTIVE' || userRole === 'FO') {
+        // Field Officers can only see their own visits
+        apiMethod = visitLogService.getMyVisits;
+      } else {
+        // Admin roles (SUPER_ADMIN, BANK_ADMIN, VENDOR_ADMIN) can see all visits
+        apiMethod = visitLogService.getAllVisitLogs;
       }
 
-      const response = await visitLogService?.getAllVisitLogs?.();
+      if (typeof apiMethod !== 'function') {
+        throw new Error(`${apiMethod.name} is not a function`);
+      }
+
+      const response = await apiMethod();
 
       if (!response) {
         throw new Error('No response from API');
