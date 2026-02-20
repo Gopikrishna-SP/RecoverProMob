@@ -602,18 +602,16 @@ const VisitPage = () => {
 
       // Determine which API to call based on user role
       const userRole = user?.role || user?.roles?.[0];
-      let apiMethod;
+      console.log('📋 User role detected:', userRole, 'Full user object:', user);
+      
+      // For now, use getMyVisits for all roles (getAll endpoint has permission issues)
+      const apiMethod = visitLogService.getMyVisits;
+      const methodName = 'getMyVisits';
 
-      if (userRole === 'FIELD_EXECUTIVE' || userRole === 'FO') {
-        // Field Officers can only see their own visits
-        apiMethod = visitLogService.getMyVisits;
-      } else {
-        // Admin roles (SUPER_ADMIN, BANK_ADMIN, VENDOR_ADMIN) can see all visits
-        apiMethod = visitLogService.getAllVisitLogs;
-      }
+      console.log(`📌 Calling API method: ${methodName}`);
 
       if (typeof apiMethod !== 'function') {
-        throw new Error(`${apiMethod.name} is not a function`);
+        throw new Error(`${methodName} is not a function`);
       }
 
       const response = await apiMethod();
