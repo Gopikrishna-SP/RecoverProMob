@@ -11,11 +11,13 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Dimensions,
+  Image,
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
-import Logo from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
-import { Image } from 'react-native';
+
+
 
 export default function SigninPage() {
   const [email, setEmail] = useState('');
@@ -276,16 +278,6 @@ export default function SigninPage() {
           </TouchableOpacity>
 
 
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>Need Help?</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <Text style={styles.footer}>
-            Having issues?{' '}
-            <Text style={styles.footerLink}>Contact your administrator</Text>
-          </Text>
 
 
         </View>
@@ -294,205 +286,244 @@ export default function SigninPage() {
   );
 }
 
+
+const { width, height } = Dimensions.get('screen');
+
+const guidelineBaseWidth = 375;
+const scale = (size) => (width / guidelineBaseWidth) * size;
+const normalize = (size) => Math.round(scale(size));
+
+const isSmallDevice = width < 360;
+const isLargeDevice = width > 410;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#ffffff',
   },
+
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'flex-start',
-    padding: 20,
-    paddingTop: 100,
+    justifyContent: 'flex-start', // 🔥 important change
+    paddingHorizontal: normalize(20),
+    paddingTop: normalize(isSmallDevice ? 24 : 32),
+    paddingBottom: normalize(30),
   },
+
+  /* ---------------- LOGO ---------------- */
+
+  logoSection: {
+    alignItems: 'center',
+    marginBottom: normalize(20),
+  },
+
+  logoBox: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
   logoImage: {
-    height: 135,
-    width: 135,
+    width: width * 0.32,
+    height: width * 0.32,
     resizeMode: 'contain',
   },
-  logoSection: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  logoBox: {
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: -60,
-    marginRight: 10,
 
-  },
+  /* ---------------- CARD ---------------- */
+
   card: {
     backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 24,
-    borderWidth: 0.5,
+    borderRadius: normalize(18),
+    paddingHorizontal: normalize(22),
+    paddingVertical: normalize(28),
+    borderWidth: 1,
     borderColor: '#e5e7eb',
+
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 5,
-    paddingVertical: 32,
+    shadowRadius: 16,
+    elevation: 8,
   },
+
   title: {
-    fontSize: 24,
+    fontSize: normalize(isLargeDevice ? 26 : 24),
     fontWeight: '700',
     color: '#0f172a',
-    marginBottom: 8,
+    marginBottom: normalize(8),
   },
+
   subtitle: {
-    fontSize: 14,
+    fontSize: normalize(14),
     color: '#64748b',
-    marginBottom: 20,
+    marginBottom: normalize(22),
   },
+
+  /* ---------------- ERROR ---------------- */
+
   errorBox: {
     backgroundColor: '#fee2e2',
     borderWidth: 1,
     borderColor: '#fecaca',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 20,
+    borderRadius: normalize(10),
+    padding: normalize(12),
+    marginBottom: normalize(18),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
   },
+
   errorText: {
     color: '#dc2626',
-    fontSize: 13,
+    fontSize: normalize(13),
     flex: 1,
     fontWeight: '500',
+    marginLeft: normalize(8),
   },
+
+  /* ---------------- FORM ---------------- */
+
   formGroup: {
-    marginBottom: 16,
+    marginBottom: normalize(18),
   },
+
   label: {
-    fontSize: 10,
+    fontSize: normalize(11),
     fontWeight: '700',
     color: '#64748b',
-    marginBottom: 8,
+    marginBottom: normalize(8),
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
+
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderColor: '#e2e8f0',
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderRadius: normalize(12),
+    paddingHorizontal: normalize(14),
+    minHeight: normalize(50),
   },
+
   inputIcon: {
-    marginRight: 8,
+    marginRight: normalize(10),
   },
+
   input: {
     flex: 1,
-    paddingVertical: 11,
-    paddingHorizontal: 8,
-    fontSize: 16,
+    fontSize: normalize(16),
     color: '#334155',
+    paddingVertical: Platform.OS === 'ios' ? normalize(14) : normalize(10),
   },
+
   eyeIcon: {
-    padding: 8,
+    padding: normalize(6),
   },
+
+  /* ---------------- ACTIONS ---------------- */
+
   actionsRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    marginBottom: 20,
+    marginBottom: normalize(22),
   },
+
   forgotPassword: {
-    fontSize: 13,
+    fontSize: normalize(13),
     color: '#2563eb',
     fontWeight: '600',
   },
+
+  /* ---------------- PRIMARY BUTTON ---------------- */
+
   signInBtn: {
     backgroundColor: '#00A550',
-    paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: normalize(14),
+    minHeight: normalize(52),
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: normalize(18),
   },
+
   signInBtnDisabled: {
     opacity: 0.6,
   },
+
   signInBtnText: {
     color: '#fff',
-    fontSize: 14,
+    fontSize: normalize(15),
     fontWeight: '700',
   },
+
+  /* ---------------- DIVIDER ---------------- */
 
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 16,
+    marginVertical: normalize(18),
   },
+
   dividerLine: {
     flex: 1,
     height: 1,
     backgroundColor: '#e5e7eb',
   },
+
   dividerOr: {
-    paddingHorizontal: 12,
-    fontSize: 12,
+    paddingHorizontal: normalize(12),
+    fontSize: normalize(12),
     color: '#94a3b8',
     fontWeight: '500',
   },
+
+  /* ---------------- GOOGLE BUTTON ---------------- */
+
   googleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#d1d5db',
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderRadius: normalize(14),
+    minHeight: normalize(52),
     backgroundColor: '#ffffff',
-    marginBottom: 16,
-    gap: 10,
+    marginBottom: normalize(22),
   },
-  googleIconContainer: {
-    width: 24,
-    height: 24,
-    borderRadius: 4,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#d1d5db',
+
+  googleIcon: {
+    width: normalize(20),
+    height: normalize(20),
+    marginRight: normalize(10),
+    resizeMode: 'contain',
   },
+
   googleBtnText: {
-    fontSize: 14,
+    fontSize: normalize(15),
     fontWeight: '600',
     color: '#0f172a',
   },
-  googleIcon: {
-    width: 20,
-    height: 20,
-    resizeMode: 'contain',
-  },
+
+  /* ---------------- FOOTER ---------------- */
 
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 24,
+    marginVertical: normalize(24),
   },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#e5e7eb',
-  },
+
   dividerText: {
-    paddingHorizontal: 12,
-    fontSize: 12,
+    paddingHorizontal: normalize(12),
+    fontSize: normalize(12),
     color: '#94a3b8',
   },
+
   footer: {
     textAlign: 'center',
-    fontSize: 12,
+    fontSize: normalize(13),
     color: '#94a3b8',
+    lineHeight: normalize(18),
   },
+
   footerLink: {
     color: '#2563eb',
     fontWeight: '600',

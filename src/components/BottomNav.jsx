@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, Dimensions} from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 
@@ -96,38 +96,57 @@ export default function BottomNav({ currentPage, onPageChange }) {
     </View>
   );
 }
+
+
+const { width } = Dimensions.get('screen');
+
+const guidelineBaseWidth = 375;
+const scale = (size) => (width / guidelineBaseWidth) * size;
+const normalize = (size) => Math.round(scale(size));
+
+const isSmallDevice = width < 360;
+const isLargeDevice = width > 410;
+
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
     alignItems: 'center',
-    paddingTop: 12,
-    paddingBottom: 26,
+    justifyContent: 'space-between',
+    paddingTop: normalize(4),
+    paddingBottom: normalize(4),
+    paddingHorizontal: 8, // keep horizontal fixed
     backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(15,23,42,0.05)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.04,
-    shadowRadius: 20,
-    elevation: 15,
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 12,
   },
+
   navItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    paddingVertical: normalize(6),
   },
+
   activeNavItem: {
-    // no background
+    // keep clean — no bg
   },
+
   label: {
-    fontSize: 10,
-    marginTop: 6,
+    fontSize: normalize(isLargeDevice ? 11 : 10),
+    marginTop: normalize(4),
     color: '#a1a1aa',
     fontWeight: '500',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
   },
+
   activeLabel: {
     color: '#111827',
     fontWeight: '700',
   },
 });
+

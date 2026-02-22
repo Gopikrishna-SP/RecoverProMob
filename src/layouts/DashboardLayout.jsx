@@ -15,9 +15,6 @@ import UploadAllocation from '../screens/UploadAllocation';
 import DashboardRouter from '../dashboards/DashboardRouter';
 import { Image } from 'react-native';
 
-// Get screen dimensions
-const { width, height } = Dimensions.get('window');
-const isSmallDevice = width < 375; // iPhone SE, etc.
 
 export default function DashboardLayout({ navigation }) {
   const { user, loading, apiClient } = useAuth();
@@ -140,7 +137,16 @@ export default function DashboardLayout({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+
+const { width, height } = Dimensions.get('screen');
+const guidelineBaseWidth = 375;
+const scale = (size) => (width / guidelineBaseWidth) * size;
+const normalize = (size) => Math.round(scale(size));
+
+const isSmallDevice = width < 360;
+const isLargeDevice = width > 410;
+
+export const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f2f5f9',
@@ -151,68 +157,59 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Math.max(16, width * 0.06),
-    paddingTop: Platform.OS === 'ios' ? 8 : 0,
-    paddingBottom: Math.max(16, height * 0.02),
+    paddingHorizontal: normalize(12),
+    paddingTop: Platform.OS === 'ios' ? normalize(8) : 0,
+    paddingBottom: normalize(6),
     backgroundColor: '#ffffff',
-    borderBottomWidth: 0.8,
-    borderBottomColor: 'rgba(15,23,42,0.04)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(15,23,42,0.05)',
   },
 
-  /* Logo */
   logo: {
-    height: Math.min(60, width * 0.3),
-    width: Math.min(120, width * 0.5),
+    height: normalize(isLargeDevice ? 60 : 54),
+    width: normalize(isLargeDevice ? 120 : 110),
     resizeMode: 'contain',
   },
 
-  /* Top Bar Right Section */
   topBarRight: {
     flexDirection: 'row',
     alignItems: 'center',
   },
 
-  /* Alert / Notification Button */
   alertButton: {
-    position: 'relative',
-    width: isSmallDevice ? 40 : 46,
-    height: isSmallDevice ? 40 : 46,
-    borderRadius: isSmallDevice ? 14 : 16,
+    width: normalize(isLargeDevice ? 46 : 42),
+    height: normalize(isLargeDevice ? 46 : 42),
+    borderRadius: normalize(14),
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: Math.max(12, width * 0.03),
+    marginRight: normalize(4),
     backgroundColor: '#ffffff',
   },
 
-  /* Alert Badge */
   alertBadge: {
     position: 'absolute',
-    top: 4,
-    right: 4,
-    minWidth: 14,
-    height: 14,
-    borderRadius: 7,
+    top: normalize(4),
+    right: normalize(4),
+    minWidth: normalize(16),
+    height: normalize(16),
+    borderRadius: normalize(8),
     backgroundColor: '#dc2626',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: normalize(3),
   },
 
-  /* Alert Badge Text */
   alertBadgeText: {
     color: '#ffffff',
-    fontSize: isSmallDevice ? 7 : 8.5,
+    fontSize: normalize(9),
     fontWeight: '700',
-    letterSpacing: 0.4,
-    textAlign: 'center',
   },
 
   /* Content Area */
   contentArea: {
     flex: 1,
     backgroundColor: '#f2f5f9',
-    paddingHorizontal: Math.max(5, width * 0.015),
-    paddingTop: Math.max(5, height * 0.01),
+    paddingTop: normalize(10),
   },
 
   /* Loading Screen */
@@ -222,12 +219,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  /* Card / Dashboard Element Example */
+  /* Card */
   card: {
     backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    marginVertical: 8,
+    borderRadius: normalize(12),
+    padding: normalize(16),
+    marginVertical: normalize(8),
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 2 },
@@ -236,32 +233,32 @@ const styles = StyleSheet.create({
   },
 
   cardTitle: {
-    fontSize: 16,
+    fontSize: normalize(15),
     fontWeight: '600',
     color: '#0f172a',
   },
 
   cardValue: {
-    fontSize: 24,
+    fontSize: normalize(22),
     fontWeight: '700',
     color: '#1e40af',
-    marginTop: 4,
+    marginTop: normalize(4),
   },
 
-  /* Button Example */
+  /* Button */
   button: {
     backgroundColor: '#1e40af',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
+    paddingVertical: normalize(12),
+    paddingHorizontal: normalize(24),
+    borderRadius: normalize(8),
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 8,
+    marginVertical: normalize(8),
   },
 
   buttonText: {
     color: '#ffffff',
-    fontSize: 16,
+    fontSize: normalize(15),
     fontWeight: '600',
   },
 });

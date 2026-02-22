@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
 // ===== BACKEND URL =====
-const API_BASE_URL = 'http://192.168.1.14:8080/api';
+const API_BASE_URL = 'http://192.168.1.133:8080/api';
 
 console.log('📌 API Client initialized with base URL:', API_BASE_URL);
 
@@ -55,7 +55,7 @@ apiClient.interceptors.response.use(
 
     // Suppress logging for logout endpoint errors
     if (!config?.url?.includes('/logout')) {
-      console.error(`âŒ API Error [${status}]:`, {
+      console.error(`❌ API Error [${status}]:`, {
         url: config?.url,
         method: config?.method?.toUpperCase(),
         message: message,
@@ -89,13 +89,21 @@ apiClient.interceptors.response.use(
      * User doesn't have permission for this resource
      */
     if (status === 403) {
-      console.error('❌ Forbidden (403) - User lacks permissions');
+      console.error('❌ Forbidden (403) - User lacks permissions for:', config?.url);
       // Don't logout, just show error to user
     }
 
     /**
-         * Handle 500 Server Error
-         */
+     * Handle 404 Not Found
+     * Resource doesn't exist (e.g., loan not found)
+     */
+    if (status === 404) {
+      console.error('❌ Not Found (404):', config?.url);
+    }
+
+    /**
+     * Handle 500 Server Error
+     */
     if (status === 500) {
       // Suppress 500 errors for logout endpoint
       if (!config?.url?.includes('/logout')) {

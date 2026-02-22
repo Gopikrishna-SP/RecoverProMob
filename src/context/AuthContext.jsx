@@ -231,7 +231,7 @@ export function AuthProvider({ children }) {
     }
   };
 
-/**
+  /**
    * Logout
    */
   const logout = async () => {
@@ -239,17 +239,17 @@ export function AuthProvider({ children }) {
       // API: POST /auth/logout (non-critical - errors are suppressed)
       try {
         await apiClient.post('/auth/logout');
-        console.log('Logout API call successful');
+        console.log('✅ Logout API call successful');
       } catch (err) {
         // Suppress error - logout should succeed even if API fails
-        console.warn(' Logout API call failed (non-critical):', err.message);
+        console.warn('⚠️ Logout API call failed (non-critical):', err.message);
       }
 
       // Always clear auth regardless of API response
       await clearAuth();
-      console.log(' Logout successful');
+      console.log('✅ Logout successful');
     } catch (err) {
-      console.error(' Logout error:', err.message);
+      console.error('❌ Logout error:', err.message);
       // Force clear even if error occurs
       await clearAuth();
     }
@@ -273,7 +273,7 @@ export function AuthProvider({ children }) {
         login,
         logout,
         forceReauth,
-        apiClient,
+        apiClient, // ✅ Exported for use in components (e.g., AddressListModal)
         bootstrapAsync,
         validateToken,
         decodeToken,

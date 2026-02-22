@@ -7,10 +7,168 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Dimensions
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+
+// Define styles OUTSIDE component
+const { width } = Dimensions.get('window');
+const BASE = 375;
+const scale = (s) => (width / BASE) * s;
+
+const S4 = scale(4);
+const S8 = scale(8);
+const S12 = scale(12);
+const S16 = scale(16);
+const S20 = scale(20);
+const S24 = scale(24);
+const S32 = scale(32);
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f1f5f9',
+  },
+
+  centerContent: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  loadingText: {
+    marginTop: S12,
+    fontSize: scale(14),
+    color: '#64748b',
+  },
+
+  /* HEADER */
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: S24,
+    backgroundColor: '#ffffff',
+    marginBottom: S16,
+  },
+
+  avatar: {
+    width: scale(64),
+    height: scale(64),
+    borderRadius: scale(32),
+    backgroundColor: '#ecfdf5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: S16,
+  },
+
+  headerText: {
+    flex: 1,
+  },
+
+  userName: {
+    fontSize: scale(18),
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+
+  userStatus: {
+    fontSize: scale(13),
+    color: '#64748b',
+    marginTop: S4,
+  },
+
+  rolesContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: S8,
+  },
+
+  roleBadge: {
+    paddingHorizontal: S8,
+    paddingVertical: scale(4),
+    borderRadius: 999,
+    marginRight: S8,
+    marginBottom: scale(4),
+  },
+
+  roleText: {
+    fontSize: scale(11),
+    fontWeight: '600',
+  },
+
+  /* GROUP */
+  group: {
+    backgroundColor: '#ffffff',
+    marginBottom: S16,
+    paddingVertical: S12,
+  },
+
+  groupTitle: {
+    fontSize: scale(12),
+    fontWeight: '600',
+    color: '#94a3b8',
+    paddingHorizontal: S24,
+    marginBottom: S8,
+    textTransform: 'uppercase',
+  },
+
+  /* ROW */
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: S24,
+    paddingVertical: S16,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+
+  rowContent: {
+    flex: 1,
+    marginLeft: S12,
+  },
+
+  rowLabel: {
+    fontSize: scale(11),
+    color: '#94a3b8',
+    marginBottom: scale(2),
+  },
+
+  rowValue: {
+    fontSize: scale(14),
+    fontWeight: '500',
+    color: '#0f172a',
+  },
+
+  /* ERROR */
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: S24,
+    paddingVertical: S12,
+  },
+
+  errorText: {
+    marginLeft: S8,
+    color: '#ef4444',
+    fontSize: scale(12),
+  },
+
+  /* LOGOUT */
+  logoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: S24,
+    paddingVertical: S16,
+  },
+
+  logoutText: {
+    marginLeft: S12,
+    fontSize: scale(14),
+    fontWeight: '600',
+    color: '#ef4444',
+  },
+});
 
 export default function ProfilePage({ navigation }) {
   const { user, logout, apiClient } = useAuth();
@@ -133,15 +291,6 @@ export default function ProfilePage({ navigation }) {
     Alert.alert('Settings', 'Feature coming soon in next update');
   };
 
-  if (loading) {
-    return (
-      <View style={[styles.container, styles.centerContent]}>
-        <ActivityIndicator size="large" color="#16a34a" />
-        <Text style={styles.loadingText}>Loading Profile...</Text>
-      </View>
-    );
-  }
-
   const getRoleColor = (role) => {
     const upperRole = role?.toUpperCase() || '';
     if (upperRole.includes('ADMIN')) return '#ef4444';
@@ -170,542 +319,105 @@ export default function ProfilePage({ navigation }) {
     return 'Active';
   };
 
+  const renderRow = (icon, label, value) => (
+    <View style={styles.row}>
+      <MaterialCommunityIcons name={icon} size={18} color="#64748b" />
+      <View style={styles.rowContent}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowValue}>{value || 'N/A'}</Text>
+      </View>
+    </View>
+  );
+
+  const renderAction = (icon, label, onPress) => (
+    <TouchableOpacity style={styles.row} onPress={onPress}>
+      <MaterialCommunityIcons name={icon} size={18} color="#0f172a" />
+      <View style={styles.rowContent}>
+        <Text style={styles.rowValue}>{label}</Text>
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={18} color="#cbd5e1" />
+    </TouchableOpacity>
+  );
+
+  if (loading) {
+    return (
+      <View style={[styles.container, styles.centerContent]}>
+        <ActivityIndicator size="large" color="#16a34a" />
+        <Text style={styles.loadingText}>Loading Profile...</Text>
+      </View>
+    );
+  }
+
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      {/* Profile Avatar Section - Centered with Glow */}
-      <View style={styles.avatarSection}>
-        <View style={styles.glowContainer}>
-          <View style={styles.glow} />
-          <View style={styles.avatar}>
-            <MaterialCommunityIcons name="account-circle" size={120} color="#16a34a" />
-          </View>
+    <ScrollView style={styles.container}>
+      {/* HEADER SECTION */}
+      <View style={styles.header}>
+        <View style={styles.avatar}>
+          <MaterialCommunityIcons name="account" size={32} color="#16a34a" />
         </View>
-
-        <Text style={styles.userName} numberOfLines={1}>
-          {profile?.fullName || profile?.firstName || 'User'}
-        </Text>
-        <Text style={styles.userStatus}>{getStatusText()}</Text>
-
-        {/* Roles */}
-        <View style={styles.rolesContainer}>
-          {profile?.roles && profile.roles.length > 0 ? (
-            profile.roles.map((role, idx) => (
-              <View
-                key={idx}
-                style={[
-                  styles.roleBadge,
-                  { backgroundColor: getRoleColor(role) + '20' },
-                ]}
-              >
-                <Text style={[styles.roleText, { color: getRoleColor(role) }]}>
-                  {getRoleLabel(role)}
-                </Text>
-              </View>
-            ))
-          ) : profile?.role ? (
-            <View
-              style={[
-                styles.roleBadge,
-                { backgroundColor: getRoleColor(profile.role) + '20' },
-              ]}
-            >
-              <Text style={[styles.roleText, { color: getRoleColor(profile.role) }]}>
-                {getRoleLabel(profile.role)}
-              </Text>
-            </View>
-          ) : (
-            <View style={[styles.roleBadge, { backgroundColor: '#16a34a20' }]}>
-              <Text style={[styles.roleText, { color: '#16a34a' }]}>User</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.userName}>{profile?.fullName || 'User'}</Text>
+          <Text style={styles.userStatus}>{getStatusText()}</Text>
+          {profile?.roles && profile.roles.length > 0 && (
+            <View style={styles.rolesContainer}>
+              {profile.roles.map((role, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.roleBadge,
+                    { backgroundColor: getRoleColor(role) + '20' },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.roleText,
+                      { color: getRoleColor(role) },
+                    ]}
+                  >
+                    {getRoleLabel(role)}
+                  </Text>
+                </View>
+              ))}
             </View>
           )}
         </View>
       </View>
 
-      {/* Error Alert */}
+      {/* ERROR MESSAGE */}
       {error && (
         <View style={styles.errorContainer}>
-          <MaterialCommunityIcons name="alert-circle" size={18} color="#ff1744" />
+          <MaterialCommunityIcons name="alert-circle" size={18} color="#ef4444" />
           <Text style={styles.errorText}>{error}</Text>
         </View>
       )}
 
-      {/* Account Information Section */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Account Information</Text>
-
-        {/* Email Card */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <MaterialCommunityIcons name="email" size={18} color="#16a34a" />
-            <View style={styles.infoContent}>
-              <Text style={styles.infoLabel}>Email Address</Text>
-              <Text style={styles.infoValue}>{profile?.email || 'N/A'}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Full Name Card */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <MaterialCommunityIcons name="account" size={18} color="#16a34a" />
-            <View style={styles.infoContent}>
-              <Text style={styles.infoLabel}>Full Name</Text>
-              <Text style={styles.infoValue}>{profile?.fullName || 'N/A'}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* First Name Card - if available */}
-        {profile?.firstName && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="account-multiple" size={18} color="#16a34a" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>First Name</Text>
-                <Text style={styles.infoValue}>{profile.firstName}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Last Name Card - if available */}
-        {profile?.lastName && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="account-multiple" size={18} color="#16a34a" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Last Name</Text>
-                <Text style={styles.infoValue}>{profile.lastName}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Phone Card */}
-        {profile?.phone && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="phone" size={18} color="#16a34a" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Phone Number</Text>
-                <Text style={styles.infoValue}>{profile.phone}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Organization Card */}
-        {profile?.organization && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="office-building" size={18} color="#16a34a" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Organization</Text>
-                <Text style={styles.infoValue}>{profile.organization}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Location Card */}
-        {profile?.location && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="map-marker" size={18} color="#16a34a" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Location</Text>
-                <Text style={styles.infoValue}>{profile.location}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Bank Name Card */}
-        {profile?.bankName && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="bank" size={18} color="#16a34a" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Bank Name</Text>
-                <Text style={styles.infoValue}>{profile.bankName}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Vendor Name Card */}
-        {profile?.vendorName && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="store" size={18} color="#16a34a" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Vendor Name</Text>
-                <Text style={styles.infoValue}>{profile.vendorName}</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Member Since */}
-        {profile?.createdAt && (
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <MaterialCommunityIcons name="calendar" size={18} color="#16a34a" />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Member Since</Text>
-                <Text style={styles.infoValue}>
-                  {new Date(profile.createdAt).toLocaleDateString()}
-                </Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Account Status */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <MaterialCommunityIcons 
-              name={profile?.enabled ? 'check-circle' : 'close-circle'} 
-              size={18} 
-              color={profile?.enabled ? '#10b981' : '#ef4444'} 
-            />
-            <View style={styles.infoContent}>
-              <Text style={styles.infoLabel}>Account Status</Text>
-              <Text style={[styles.infoValue, { color: profile?.enabled ? '#10b981' : '#ef4444' }]}>
-                {profile?.enabled ? 'Active' : 'Inactive'}
-              </Text>
-            </View>
-          </View>
-        </View>
+      {/* PERSONAL INFORMATION */}
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>Personal Information</Text>
+        {renderRow('email', 'Email', profile?.email)}
+        {renderRow('phone', 'Phone', profile?.phone)}
+        {renderRow('map-marker', 'Location', profile?.location)}
       </View>
 
-      {/* Account Settings Section */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Account Settings</Text>
-
-        <TouchableOpacity style={styles.actionItem} onPress={handleChangePassword}>
-          <View style={styles.actionLeft}>
-            <MaterialCommunityIcons name="lock-reset" size={20} color="#16a34a" />
-            <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>Change Password</Text>
-              <Text style={styles.actionSubtitle}>Update your password securely</Text>
-            </View>
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={20} color="#d1d5db" />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.actionItem} onPress={handleSettings}>
-          <View style={styles.actionLeft}>
-            <MaterialCommunityIcons name="cog" size={20} color="#f59e0b" />
-            <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>Settings</Text>
-              <Text style={styles.actionSubtitle}>Manage your preferences</Text>
-            </View>
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={20} color="#d1d5db" />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.actionItem}>
-          <View style={styles.actionLeft}>
-            <MaterialCommunityIcons name="bell" size={20} color="#3b82f6" />
-            <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>Notifications</Text>
-              <Text style={styles.actionSubtitle}>Notification preferences</Text>
-            </View>
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={20} color="#d1d5db" />
-        </TouchableOpacity>
+      {/* ORGANIZATION INFORMATION */}
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>Organization</Text>
+        {renderRow('office-building', 'Organization', profile?.organization)}
+        {renderRow('bank', 'Bank Name', profile?.bankName)}
+        {renderRow('store', 'Vendor Name', profile?.vendorName)}
       </View>
 
-      {/* Logout Section - Separated */}
-      <View style={styles.logoutSection}>
-        <TouchableOpacity 
-          style={styles.logoutButton}
-          onPress={handleLogout}
-          disabled={loggingOut}
-        >
-          <View style={styles.logoutLeft}>
-            <MaterialCommunityIcons name="logout" size={20} color="#ffffff" />
-            <Text style={styles.logoutText}>Log Out</Text>
-          </View>
-          {loggingOut ? (
-            <ActivityIndicator size="small" color="#ffffff" />
-          ) : (
-            <MaterialCommunityIcons name="chevron-right" size={20} color="#ffffff" />
-          )}
-        </TouchableOpacity>
+      {/* ACCOUNT SETTINGS */}
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>Account</Text>
+        {renderAction('lock', 'Change Password', handleChangePassword)}
+        {renderAction('cog', 'Settings', handleSettings)}
       </View>
 
-      {/* Spacing at bottom */}
-      <View style={{ height: 30 }} />
+      {/* LOGOUT */}
+      <View style={styles.group}>
+        {renderAction('logout', 'Sign Out', handleLogout)}
+      </View>
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  /* =========================
-     ROOT / LAYOUT
-  ========================== */
-
-  container: {
-    flex: 1,
-    backgroundColor: '#f1f5f9', // refined neutral background
-  },
-
-  centerContent: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-
-  loadingText: {
-    marginTop: 16,
-    fontSize: 14,
-    color: '#64748b',
-    fontWeight: '500',
-    letterSpacing: 0.3,
-  },
-
-  /* =========================
-     AVATAR SECTION (Glass + Elevation)
-  ========================== */
-
-  avatarSection: {
-    alignItems: 'center',
-    paddingTop: 48,
-
-  },
-
-  glowContainer: {
-    position: 'relative',
-    width: 140,
-    height: 140,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-
-  glow: {
-    position: 'absolute',
-    width: 160,
-    height: 160,
-    borderRadius: 100,
-    backgroundColor: '#2563eb',
-    opacity: 0.08,
-  },
-
-  avatar: {
-    width: 140,
-    height: 140,
-    borderRadius: 100,
-    backgroundColor: '#eff6ff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#2563eb',
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
-  },
-
-  userName: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#0f172a',
-    letterSpacing: 0.4,
-  },
-
-  userStatus: {
-    fontSize: 13,
-    color: '#64748b',
-    marginTop: 6,
-    marginBottom: 16,
-    fontWeight: '500',
-  },
-
-  rolesContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-  },
-
-  roleBadge: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-
-  roleText: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-  },
-
-  /* =========================
-     ERROR (Accessible Contrast)
-  ========================== */
-
-  errorContainer: {
-    marginHorizontal: 24,
-    marginTop: 24,
-    padding: 16,
-    backgroundColor: '#fef2f2',
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#fecaca',
-    gap: 12,
-  },
-
-  errorText: {
-    color: '#b91c1c',
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-
-  /* =========================
-     SECTIONS
-  ========================== */
-
-  section: {
-    paddingHorizontal: 24,
-    paddingTop: 32,
-  },
-
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#94a3b8',
-    marginBottom: 16,
-    letterSpacing: 1.4,
-  },
-
-  /* =========================
-     INFO CARDS (Soft Elevation)
-  ========================== */
-
-  infoCard: {
-    backgroundColor: '#ffffff',
-    padding: 18,
-    borderRadius: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-  },
-
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
-  },
-
-  infoContent: {
-    flex: 1,
-  },
-
-  infoLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#94a3b8',
-    textTransform: 'uppercase',
-    marginBottom: 6,
-    letterSpacing: 0.8,
-  },
-
-  infoValue: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#0f172a',
-  },
-
-  /* =========================
-     ACTION ITEMS (Premium Pressable Feel)
-  ========================== */
-
-  actionItem: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.05,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
-  },
-
-  actionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    flex: 1,
-  },
-
-  actionContent: {
-    flex: 1,
-  },
-
-  actionTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#0f172a',
-  },
-
-  actionSubtitle: {
-    fontSize: 12,
-    color: '#64748b',
-    marginTop: 4,
-  },
-
-  /* =========================
-     LOGOUT SECTION (Accent Danger)
-  ========================== */
-
-  logoutSection: {
-    paddingHorizontal: 24,
-    paddingVertical: 48,
-  },
-
-  logoutButton: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 18,
-    paddingHorizontal: 20,
-    backgroundColor: '#dc2626',
-    borderRadius: 20,
-    shadowColor: '#dc2626',
-    shadowOpacity: 0.25,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 10,
-  },
-
-  logoutLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    flex: 1,
-  },
-
-  logoutText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#ffffff',
-    letterSpacing: 0.6,
-  },
-});

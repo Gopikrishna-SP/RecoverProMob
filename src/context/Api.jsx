@@ -128,11 +128,28 @@ export const fieldExecutiveService = {
   /**
    * GET /api/fe/cases/{loanNumber}/addresses
    * Get visit addresses for a specific loan
-   * @param {string} loanNumber
-   * @returns {Promise<string[]>}
+   * Returns array of address strings for the given loan number
+   * 
+   * Response Format:
+   * [
+   *   "House 166, Delhi",
+   *   "House 110, Hyderabad",
+   *   "House 88, Bangalore",
+   *   ...
+   * ]
+   * 
+   * @param {string} loanNumber - The loan number (required)
+   * @returns {Promise<string[]>} Array of address strings
+   * @throws {Error} If loan not found (404) or unauthorized (403) or server error
    */
-  getVisitAddresses: (loanNumber) =>
-    apiClient.get(`/fe/cases/${loanNumber}/addresses`),
+  getVisitAddresses: (loanNumber) => {
+    // Validate input
+    if (!loanNumber || typeof loanNumber !== 'string' || loanNumber.trim().length === 0) {
+      return Promise.reject(new Error('Loan number is required and must be a non-empty string'));
+    }
+    
+    return apiClient.get(`/fe/cases/${loanNumber.trim()}/addresses`);
+  },
 };
 
 // ============================================================================
@@ -166,8 +183,12 @@ export const vendorService = {
    * @param {string} loanNumber
    * @returns {Promise<string[]>}
    */
-  getVisitAddresses: (loanNumber) =>
-    apiClient.get(`/vendor/dashboard/cases/${loanNumber}/addresses`),
+  getVisitAddresses: (loanNumber) => {
+    if (!loanNumber || typeof loanNumber !== 'string' || loanNumber.trim().length === 0) {
+      return Promise.reject(new Error('Loan number is required and must be a non-empty string'));
+    }
+    return apiClient.get(`/vendor/dashboard/cases/${loanNumber.trim()}/addresses`);
+  },
 
   /**
    * GET /api/vendor/dashboard/visits/today

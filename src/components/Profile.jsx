@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Dimensions
 } from 'react-native';
 import { profileService } from '../context/Api';
 
@@ -26,9 +27,9 @@ export default function Profile() {
       // ✅ Use profileService instead of direct axios
       const response = await profileService.getProfile();
 
-      const roles = Array.isArray(response.data.roles) 
-        ? response.data.roles 
-        : response.data.roles instanceof Set 
+      const roles = Array.isArray(response.data.roles)
+        ? response.data.roles
+        : response.data.roles instanceof Set
           ? Array.from(response.data.roles)
           : [];
 
@@ -76,45 +77,60 @@ export default function Profile() {
   );
 }
 
+
+const { width } = Dimensions.get('screen');
+
+const guidelineBaseWidth = 375;
+const scale = (size) => (width / guidelineBaseWidth) * size;
+const normalize = (size) => Math.round(scale(size));
+
+const isSmallDevice = width < 360;
+const isLargeDevice = width > 410;
+
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 5,
+    paddingVertical: normalize(12),
+    paddingHorizontal: normalize(12),
   },
+
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: normalize(isLargeDevice ? 44 : 40),
+    height: normalize(isLargeDevice ? 44 : 40),
+    borderRadius: normalize(isLargeDevice ? 22 : 20),
     backgroundColor: '#00A550',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 8,
+    marginRight: width < 360 ? 8 : 10,
   },
+
   initials: {
     color: '#fff',
-    fontWeight: '600',
-    fontSize: 14,
+    fontWeight: '700',
+    fontSize: normalize(isLargeDevice ? 16 : 14),
   },
+
   info: {
-    flex: 1,
     justifyContent: 'center',
   },
+
   name: {
-    fontSize: 14,
+    fontSize: normalize(isLargeDevice ? 16 : 15),
     fontWeight: '600',
     color: '#0f172a',
   },
+
   role: {
-    fontSize: 11,
+    fontSize: normalize(12),
     color: '#64748b',
-    marginTop: 2,
+    marginTop: normalize(4),
   },
+
   loadingContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 10,
+    paddingVertical: normalize(16),
   },
 });

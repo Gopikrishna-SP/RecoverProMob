@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { visitLogService } from '../context/Api';
 import { useAuth } from '../context/AuthContext';
+import VisitDetailModal from './VisitDetailModal';
 
 // Try to load XLSX library for Excel export
 let XLSX = null;
@@ -248,6 +249,31 @@ const styles = StyleSheet.create({
 
   tableCellDate: {
     color: '#4f46e5',
+  },
+
+  // Loan number interactive cell styles
+  loanNumberCell: {
+    width: 110,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
+    fontSize: 13,
+    color: '#2563eb',
+    fontWeight: '600',
+  },
+
+  loanNumberCellActive: {
+    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+    borderRadius: 4,
+  },
+
+  hoverIndicator: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#2563eb',
   },
 
   badge: {
@@ -587,6 +613,12 @@ const VisitPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Detail modal state
+  const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [selectedCaseData, setSelectedCaseData] = useState(null);
+  const longPressTimersRef = useRef({});
+  const [activeLoanNumber, setActiveLoanNumber] = useState(null);
+
   useEffect(() => {
     fetchDataByRole();
   }, []);
@@ -748,6 +780,37 @@ const VisitPage = () => {
     }
   }, [filteredData, exporting]);
 
+  // ============================================================================
+  // LOAN NUMBER LONG PRESS HANDLERS
+  // ============================================================================
+
+  const handleLoanNumberPressIn = (caseItem) => {
+    const loanNumber = caseItem.loanNumber;
+    setActiveLoanNumber(loanNumber);
+
+    // Clear any existing timer for this loan number
+    if (longPressTimersRef.current[loanNumber]) {
+      clearTimeout(longPressTimersRef.current[loanNumber]);
+    }
+
+    // Set 2-second timer
+    longPressTimersRef.current[loanNumber] = setTimeout(() => {
+      console.log('🔍 Long press detected on loan number:', loanNumber);
+      setSelectedCaseData(caseItem);
+      setDetailModalVisible(true);
+      setActiveLoanNumber(null);
+    }, 300);
+  };
+
+  const handleLoanNumberPressOut = (loanNumber) => {
+    // Cancel the timer if user releases before 2 seconds
+    if (longPressTimersRef.current[loanNumber]) {
+      clearTimeout(longPressTimersRef.current[loanNumber]);
+      delete longPressTimersRef.current[loanNumber];
+    }
+    setActiveLoanNumber(null);
+  };
+
   const renderTableHeader = useCallback(() => {
     return (
       <View style={styles.tableHeader}>
@@ -771,6 +834,27 @@ const VisitPage = () => {
         {ALL_COLUMNS.map((col, idx) => {
           const cellValue = formatCellValue(item?.[col], col);
           let cellStyle = styles.tableCell;
+
+          // Special handling for loan number - make it interactive
+          if (col === 'loanNumber') {
+            return (
+              <TouchableOpacity
+                key={`cell-${idx}`}
+                style={[
+                  styles.loanNumberCell,
+                  activeLoanNumber === item.loanNumber && styles.loanNumberCellActive,
+                ]}
+                onPressIn={() => handleLoanNumberPressIn(item)}
+                onPressOut={() => handleLoanNumberPressOut(item.loanNumber)}
+                activeOpacity={0.7}
+              >
+                <Text numberOfLines={2}>{cellValue}</Text>
+                {activeLoanNumber === item.loanNumber && (
+                  <View style={styles.hoverIndicator} />
+                )}
+              </TouchableOpacity>
+            );
+          }
 
           if (col === 'disp') {
             return (
@@ -808,7 +892,7 @@ const VisitPage = () => {
         </View>
       </View>
     );
-  }, []);
+  }, [activeLoanNumber]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -936,6 +1020,16 @@ const VisitPage = () => {
           )}
         </View>
       </View>
+
+      {/* Loan Number Detail Modal */}
+      <VisitDetailModal
+        visible={detailModalVisible}
+        data={selectedCaseData}
+        onClose={() => {
+          setDetailModalVisible(false);
+          setSelectedCaseData(null);
+        }}
+      />
 
       <TouchableOpacity
         onPress={fetchDataByRole}
