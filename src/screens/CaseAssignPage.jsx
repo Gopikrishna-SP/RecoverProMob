@@ -11,74 +11,462 @@ import {
   TextInput,
   ToastAndroid,
   TouchableOpacity,
-  View
+  View,
+  Dimensions,
+  PixelRatio
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { allocationService, caseAssignService } from '../context/Api';
 
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+const BASE_WIDTH = 375;
+
+// Clamped scaling (stable across 320 → 414+)
+const scale = (size) => {
+  const scaled = (SCREEN_WIDTH / BASE_WIDTH) * size;
+  return Math.min(Math.max(scaled, size * 0.9), size * 1.15);
+};
+
+const normalize = (size) =>
+  Math.round(PixelRatio.roundToNearestPixel(scale(size)));
+
+const spacing = (multiplier) =>
+  normalize(8 * multiplier);
+
+// Dynamic table height (responsive instead of fixed 350)
+const TABLE_HEIGHT = Math.min(
+  normalize(380),
+  SCREEN_HEIGHT * 0.45
+);
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  safeArea: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingVertical: 20, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  headerTitle: { fontSize: 28, fontWeight: '700', color: '#0f172a', marginBottom: 4 },
-  headerSubtitle: { fontSize: 13, color: '#64748b' },
-  contentContainer: { flexGrow: 1 },
-  panelsContainer: { marginBottom: 24, paddingHorizontal: 16, paddingTop: 16 },
-  panel: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, padding: 16, marginBottom: 16 },
-  panelTitle: { fontSize: 14, fontWeight: '600', color: '#0f172a', marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  panelTitleText: { fontSize: 14, fontWeight: '600', color: '#0f172a', flex: 1 },
-  panelCount: { fontSize: 12, color: '#64748b', fontWeight: '500' },
-  searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, paddingHorizontal: 10, marginBottom: 12, height: 40 },
-  searchInput: { flex: 1, paddingVertical: 8, paddingLeft: 8, color: '#334155', fontSize: 13 },
-  tableHeader: { flexDirection: 'row', backgroundColor: '#f8fafc', paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: 2, borderBottomColor: '#cbd5e1', gap: 8 },
-  tableHeaderCell: { flex: 1, fontSize: 11, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5 },
-  tableRow: { flexDirection: 'row', paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: '#e5e7eb', gap: 8, minHeight: 52 },
-  tableRowSelected: { backgroundColor: '#eff6ff' },
-  tableCell: { flex: 1, fontSize: 11, color: '#334155' },
-  copyableCell: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
-  copyableText: { fontSize: 11, color: '#334155', fontFamily: 'monospace', fontWeight: '600' },
-  casesTableContainer: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, overflow: 'hidden', marginBottom: 12, height: 350 },
-  badge: { backgroundColor: '#eff6ff', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 12, minWidth: 28, alignItems: 'center', marginLeft: 8 },
-  badgeText: { fontSize: 11, fontWeight: '600', color: '#2563eb' },
-  assignBtn: { backgroundColor: '#2563eb', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12, opacity: 1 },
-  assignBtnDisabled: { opacity: 0.5 },
-  assignBtnText: { fontSize: 13, fontWeight: '600', color: '#ffffff' },
-  emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 32 },
-  emptyIcon: { fontSize: 48, marginBottom: 8 },
-  emptyText: { fontSize: 13, color: '#94a3b8', fontWeight: '600', marginBottom: 2 },
-  emptyDesc: { fontSize: 12, color: '#94a3b8' },
-  assignmentPanel: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, padding: 16, marginBottom: 16, marginHorizontal: 16 },
-  userCard: { backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, padding: 12, marginBottom: 12 },
-  userHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  userName: { fontSize: 14, fontWeight: '600', color: '#0f172a' },
-  userRole: { fontSize: 11, color: '#64748b', marginTop: 2 },
-  casesList: { gap: 8 },
-  assignmentItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 8, backgroundColor: '#ffffff', borderRadius: 8, borderWidth: 1, borderColor: '#e5e7eb' },
-  assignmentInfo: { flex: 1 },
-  assignmentName: { fontSize: 12, fontWeight: '500', color: '#0f172a' },
-  assignmentId: { fontSize: 11, color: '#64748b', marginTop: 2, fontFamily: 'monospace', fontWeight: '600' },
-  removeBtn: { padding: 6, marginLeft: 8 },
-  actionButtons: { flexDirection: 'row', gap: 12, marginTop: 16, paddingHorizontal: 16 },
-  btn: { flex: 1, paddingVertical: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
-  btnPrimary: { backgroundColor: '#3b82f6' },
-  btnPrimaryText: { fontSize: 13, fontWeight: '600', color: '#ffffff' },
-  btnSecondary: { backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e5e7eb' },
-  btnSecondaryText: { fontSize: 13, fontWeight: '600', color: '#64748b' },
-  statBar: { paddingHorizontal: 16, paddingVertical: 12, marginBottom: 80, marginHorizontal: 16, marginTop: 12, backgroundColor: '#ffffff', borderRadius: 8, borderWidth: 1, borderColor: '#e5e7eb', flexDirection: 'row', justifyContent: 'space-around' },
-  statItem: { alignItems: 'center' },
-  statLabel: { fontSize: 11, color: '#64748b' },
-  statValue: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginTop: 2 },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 16 },
-  modalContent: { backgroundColor: '#ffffff', borderRadius: 12, padding: 24, maxWidth: 400, width: '100%' },
-  modalTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginBottom: 16 },
-  modalMessage: { fontSize: 14, color: '#334155', marginBottom: 24, lineHeight: 20 },
-  modalButtons: { flexDirection: 'row', gap: 12 },
-  successMessage: { backgroundColor: '#d1fae5', borderColor: '#6ee7b7', borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginHorizontal: 16, marginTop: 16, marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  successText: { color: '#059669', fontSize: 12, fontWeight: '500' },
-  refreshButton: { position: 'absolute', bottom: 20, right: 20, backgroundColor: '#2563eb', borderRadius: 50, width: 56, height: 56, justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
-  scrollableTableContent: { flexGrow: 1 },
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+
+  safeArea: {
+    flex: 1,
+  },
+
+  header: {
+    paddingHorizontal: spacing(2),
+    paddingVertical: spacing(2.5),
+    backgroundColor: '#ffffff',
+    borderBottomWidth: normalize(1),
+    borderBottomColor: '#e5e7eb',
+  },
+
+  headerTitle: {
+    fontSize: normalize(26),
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: spacing(0.5),
+  },
+
+  headerSubtitle: {
+    fontSize: normalize(13),
+    color: '#64748b',
+  },
+
+  contentContainer: {
+    flexGrow: 1,
+    paddingBottom: spacing(10),
+  },
+
+  panelsContainer: {
+    marginBottom: spacing(3),
+    paddingHorizontal: spacing(2),
+    paddingTop: spacing(2),
+  },
+
+  panel: {
+    backgroundColor: '#ffffff',
+    borderRadius: normalize(16),
+    padding: spacing(1),
+    marginBottom: spacing(2.5),
+
+  },
+
+  panelTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing(1.5),
+  },
+
+  panelTitleText: {
+    fontSize: normalize(14),
+    fontWeight: '600',
+    color: '#0f172a',
+    flex: 1,
+  },
+
+  panelCount: {
+    fontSize: normalize(12),
+    color: '#64748b',
+    fontWeight: '500',
+  },
+
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: normalize(1),
+    borderColor: '#e5e7eb',
+    borderRadius: normalize(24),
+    paddingHorizontal: spacing(1.5),
+    marginBottom: spacing(1.5),
+    minHeight: normalize(44),
+  },
+
+  searchInput: {
+    flex: 1,
+    paddingVertical: spacing(1),
+    paddingLeft: spacing(1),
+    color: '#334155',
+    fontSize: normalize(13),
+  },
+
+  tableHeader: {
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    paddingVertical: spacing(1.25),
+    paddingHorizontal: spacing(1),
+    borderBottomWidth: normalize(1),
+    borderBottomColor: '#cbd5e1',
+  },
+
+  tableHeaderCell: {
+    flex: 1,
+    fontSize: normalize(11),
+    fontWeight: '700',
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+
+  tableRow: {
+    flexDirection: 'row',
+    paddingVertical: spacing(1.25),
+    paddingHorizontal: spacing(1),
+    borderBottomWidth: normalize(1),
+    borderBottomColor: '#e5e7eb',
+    minHeight: normalize(52),
+  },
+
+  tableRowSelected: {
+    backgroundColor: '#eff6ff',
+  },
+
+  tableCell: {
+    flex: 1,
+    fontSize: normalize(12),
+    color: '#334155',
+  },
+
+  copyableCell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  copyableText: {
+    fontSize: normalize(12),
+    color: '#334155',
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontWeight: '600',
+    marginRight: spacing(0.5),
+  },
+
+  casesTableContainer: {
+    backgroundColor: '#ffffff',
+    borderWidth: normalize(1),
+    borderColor: '#ffffff',
+    borderRadius: normalize(8),
+    overflow: 'hidden',
+    marginBottom: spacing(1.5),
+    height: TABLE_HEIGHT,
+  },
+
+  badge: {
+    backgroundColor: '#eff6ff',
+    paddingVertical: spacing(0.5),
+    paddingHorizontal: spacing(1),
+    borderRadius: normalize(999),
+    minWidth: normalize(28),
+    alignItems: 'center',
+  },
+
+  badgeText: {
+    fontSize: normalize(11),
+    fontWeight: '600',
+    color: '#2563eb',
+  },
+
+  assignBtn: {
+    backgroundColor: '#2563eb',
+    minHeight: normalize(48),
+    borderRadius: normalize(14),
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing(1.5),
+  },
+
+  assignBtnDisabled: {
+    opacity: 0.5,
+  },
+
+  assignBtnText: {
+    fontSize: normalize(14),
+    fontWeight: '600',
+    color: '#ffffff',
+    marginLeft: spacing(0.5),
+  },
+
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: spacing(4),
+  },
+
+  emptyIcon: {
+    fontSize: normalize(40),
+    marginBottom: spacing(1),
+  },
+
+  emptyText: {
+    fontSize: normalize(13),
+    color: '#94a3b8',
+    fontWeight: '600',
+  },
+
+  emptyDesc: {
+    fontSize: normalize(12),
+    color: '#94a3b8',
+    marginTop: spacing(0.5),
+  },
+
+  assignmentPanel: {
+    backgroundColor: '#ffffff',
+    borderWidth: normalize(1),
+    borderColor: 'rgba(15,23,42,0.06)',
+    borderRadius: normalize(16),
+    padding: spacing(2),
+    marginHorizontal: spacing(2),
+    marginBottom: spacing(2.5),
+  },
+
+  userCard: {
+    backgroundColor: '#f8fafc',
+    borderWidth: normalize(1),
+    borderColor: '#e5e7eb',
+    borderRadius: normalize(14),
+    padding: spacing(1.5),
+    marginBottom: spacing(1.5),
+  },
+
+  userHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing(1.5),
+    paddingBottom: spacing(1.5),
+    borderBottomWidth: normalize(1),
+    borderBottomColor: '#e5e7eb',
+  },
+
+  userName: {
+    fontSize: normalize(14),
+    fontWeight: '600',
+    color: '#0f172a',
+  },
+
+  userRole: {
+    fontSize: normalize(12),
+    color: '#64748b',
+    marginTop: spacing(0.5),
+  },
+
+  assignmentItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing(1),
+    paddingHorizontal: spacing(1),
+    backgroundColor: '#ffffff',
+    borderRadius: normalize(12),
+    borderWidth: normalize(1),
+    borderColor: '#e5e7eb',
+  },
+
+  assignmentName: {
+    fontSize: normalize(13),
+    fontWeight: '500',
+    color: '#0f172a',
+  },
+
+  assignmentId: {
+    fontSize: normalize(11),
+    color: '#64748b',
+    marginTop: spacing(0.25),
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    fontWeight: '600',
+  },
+
+  removeBtn: {
+    minWidth: normalize(40),
+    minHeight: normalize(40),
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  actionButtons: {
+    flexDirection: 'row',
+    marginTop: spacing(2),
+    paddingHorizontal: spacing(2),
+  },
+
+  btn: {
+    flex: 1,
+    minHeight: normalize(52),
+    borderRadius: normalize(14),
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+  },
+
+  btnPrimary: {
+    backgroundColor: '#3b82f6',
+    marginRight: spacing(1),
+  },
+
+  btnPrimaryText: {
+    fontSize: normalize(14),
+    fontWeight: '600',
+    color: '#ffffff',
+    marginLeft: spacing(0.5),
+  },
+
+  btnSecondary: {
+    backgroundColor: '#f8fafc',
+    borderWidth: normalize(1),
+    borderColor: '#e5e7eb',
+    marginLeft: spacing(1),
+  },
+
+  btnSecondaryText: {
+    fontSize: normalize(14),
+    fontWeight: '600',
+    color: '#64748b',
+    marginLeft: spacing(0.5),
+  },
+
+  statBar: {
+    paddingHorizontal: spacing(2),
+    paddingVertical: spacing(1.5),
+    marginHorizontal: spacing(2),
+    marginTop: spacing(1.5),
+    marginBottom: spacing(8),
+    backgroundColor: '#ffffff',
+    borderRadius: normalize(14),
+    borderWidth: normalize(1),
+    borderColor: '#e5e7eb',
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+
+  statItem: {
+    alignItems: 'center',
+  },
+
+  statLabel: {
+    fontSize: normalize(11),
+    color: '#64748b',
+  },
+
+  statValue: {
+    fontSize: normalize(16),
+    fontWeight: '700',
+    color: '#0f172a',
+    marginTop: spacing(0.5),
+  },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing(2),
+  },
+
+  modalContent: {
+    backgroundColor: '#ffffff',
+    borderRadius: normalize(18),
+    padding: spacing(3),
+    width: '100%',
+    maxWidth: normalize(420),
+  },
+
+  modalTitle: {
+    fontSize: normalize(16),
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: spacing(2),
+  },
+
+  modalMessage: {
+    fontSize: normalize(14),
+    color: '#334155',
+    marginBottom: spacing(3),
+    lineHeight: normalize(20),
+  },
+
+  modalButtons: {
+    flexDirection: 'row',
+  },
+
+  successMessage: {
+    backgroundColor: '#d1fae5',
+    borderColor: '#6ee7b7',
+    borderWidth: normalize(1),
+    borderRadius: normalize(12),
+    paddingHorizontal: spacing(1.5),
+    paddingVertical: spacing(1.25),
+    marginHorizontal: spacing(2),
+    marginTop: spacing(2),
+    marginBottom: spacing(1.5),
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  successText: {
+    color: '#059669',
+    fontSize: normalize(12),
+    fontWeight: '500',
+    marginLeft: spacing(0.75),
+  },
+
+  refreshButton: {
+    position: 'absolute',
+    bottom: spacing(3),
+    right: spacing(3),
+    backgroundColor: '#2563eb',
+    borderRadius: normalize(28),
+    width: normalize(56),
+    height: normalize(56),
+    justifyContent: 'center',
+    alignItems: 'center',
+
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: normalize(10) },
+    shadowOpacity: 0.25,
+    shadowRadius: normalize(20),
+    elevation: 8,
+  },
 });
 
 export default function CaseAssignPage() {
@@ -310,7 +698,7 @@ export default function CaseAssignPage() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.safeArea}>
       <ScrollView 
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
@@ -327,7 +715,6 @@ export default function CaseAssignPage() {
           {/* Available Cases Panel */}
           <View style={styles.panel}>
             <View style={styles.panelTitle}>
-              <Icon name="file-document" size={16} color="#0f172a" />
               <Text style={styles.panelTitleText}>Unassigned Cases</Text>
               <Text style={styles.panelCount}>({filteredCases.length})</Text>
             </View>
@@ -389,7 +776,6 @@ export default function CaseAssignPage() {
           {/* Team Members Panel */}
           <View style={styles.panel}>
             <View style={styles.panelTitle}>
-              <Icon name="account-multiple" size={16} color="#0f172a" />
               <Text style={styles.panelTitleText}>Team Members</Text>
               <Text style={styles.panelCount}>({filteredUsers.length})</Text>
             </View>
@@ -588,6 +974,6 @@ export default function CaseAssignPage() {
       >
         <Icon name="refresh" size={24} color="#ffffff" />
       </TouchableOpacity>
-    </SafeAreaView>
+    </View>
   );
 }

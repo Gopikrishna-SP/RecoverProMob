@@ -3,7 +3,6 @@ import { View, StyleSheet, Text, TouchableOpacity, Platform, Dimensions } from '
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import Logo from '../components/Logo';
 import Profile from '../components/Profile';
 import BottomNav from '../components/BottomNav';
 
@@ -14,6 +13,7 @@ import VisitPage from '../screens/VisitPage';
 import UploadAllocation from '../screens/UploadAllocation';
 import DashboardRouter from '../dashboards/DashboardRouter';
 import { Image } from 'react-native';
+import { StatusBar } from 'react-native';
 
 
 export default function DashboardLayout({ navigation }) {
@@ -37,7 +37,7 @@ export default function DashboardLayout({ navigation }) {
     try {
       setLoadingUnread(true);
       const response = await apiClient.get('/notifications/me/unread-count');
-      
+
       // Handle different response formats
       let count = 0;
       if (typeof response.data === 'number') {
@@ -47,7 +47,7 @@ export default function DashboardLayout({ navigation }) {
       } else if (response.data?.count !== undefined) {
         count = response.data.count;
       }
-      
+
       setUnreadCount(Math.max(0, count));
     } catch (error) {
       console.error('Error fetching unread count:', error);
@@ -93,6 +93,7 @@ export default function DashboardLayout({ navigation }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
         <View style={styles.loadingContainer}>
           <Text>Loading...</Text>
         </View>
@@ -104,13 +105,14 @@ export default function DashboardLayout({ navigation }) {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       {/* Top Bar with Logo, Alerts, and Profile */}
       <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 8) }]}>
-        <Image 
-          source={require('../../assets/images/logo.png')} 
-          style={{ height: 60, width: 120, resizeMode: 'contain' }} 
+        <Image
+          source={require('../../assets/images/logo.png')}
+          style={styles.logo}
         />
         <View style={styles.topBarRight}>
           <TouchableOpacity
             style={styles.alertButton}
+            activeOpacity={0.7}
             onPress={() => handlePageChange('Notifications')}
           >
             <Icon name="bell" size={20} color="#64748b" />
@@ -149,7 +151,7 @@ const isLargeDevice = width > 410;
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f2f5f9',
+    backgroundColor: '#f8fafc', // softer neutral background
   },
 
   /* Top Bar */
@@ -157,12 +159,11 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: normalize(12),
-    paddingTop: Platform.OS === 'ios' ? normalize(8) : 0,
-    paddingBottom: normalize(6),
+    paddingHorizontal: normalize(16),
+    paddingBottom: normalize(10),
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(15,23,42,0.05)',
+    borderBottomColor: '#e2e8f0', // subtle divider
   },
 
   logo: {
@@ -177,39 +178,37 @@ export const styles = StyleSheet.create({
   },
 
   alertButton: {
-    width: normalize(isLargeDevice ? 46 : 42),
-    height: normalize(isLargeDevice ? 46 : 42),
+    width: normalize(44),
+    height: normalize(44),
     borderRadius: normalize(14),
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: normalize(4),
-    backgroundColor: '#ffffff',
+    marginRight: normalize(2),
   },
 
   alertBadge: {
     position: 'absolute',
-    top: normalize(4),
-    right: normalize(4),
-    minWidth: normalize(16),
-    height: normalize(16),
-    borderRadius: normalize(8),
-    backgroundColor: '#dc2626',
+    top: normalize(3),
+    right: normalize(3),
+    minWidth: normalize(18),
+    height: normalize(18),
+    borderRadius: normalize(9),
+    backgroundColor: '#ef4444',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: normalize(3),
+    paddingHorizontal: normalize(4),
   },
 
   alertBadgeText: {
     color: '#ffffff',
-    fontSize: normalize(9),
+    fontSize: normalize(10),
     fontWeight: '700',
   },
 
   /* Content Area */
   contentArea: {
     flex: 1,
-    backgroundColor: '#f2f5f9',
-    paddingTop: normalize(10),
+    backgroundColor: '#f1f5f9', // subtle layer separation
   },
 
   /* Loading Screen */
@@ -222,38 +221,43 @@ export const styles = StyleSheet.create({
   /* Card */
   card: {
     backgroundColor: '#ffffff',
-    borderRadius: normalize(12),
-    padding: normalize(16),
-    marginVertical: normalize(8),
+    borderRadius: normalize(16),
+    padding: normalize(18),
+    marginVertical: normalize(10),
     shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOpacity: 0.06,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 12,
+    elevation: 4,
   },
 
-  cardTitle: {
-    fontSize: normalize(15),
-    fontWeight: '600',
-    color: '#0f172a',
-  },
+cardTitle: {
+  fontSize: normalize(14),
+  fontWeight: '500',
+  color: '#64748b',
+},
 
-  cardValue: {
-    fontSize: normalize(22),
-    fontWeight: '700',
-    color: '#1e40af',
-    marginTop: normalize(4),
-  },
+cardValue: {
+  fontSize: normalize(24),
+  fontWeight: '700',
+  color: '#0f172a',
+  marginTop: normalize(6),
+},
 
   /* Button */
   button: {
-    backgroundColor: '#1e40af',
-    paddingVertical: normalize(12),
+    backgroundColor: '#2563eb',
+    paddingVertical: normalize(14),
     paddingHorizontal: normalize(24),
-    borderRadius: normalize(8),
+    borderRadius: normalize(12),
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: normalize(8),
+    marginVertical: normalize(10),
+    shadowColor: '#2563eb',
+    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 8,
+    elevation: 4,
   },
 
   buttonText: {

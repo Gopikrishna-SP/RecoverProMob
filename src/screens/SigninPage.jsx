@@ -212,7 +212,7 @@ export default function SigninPage() {
               />
               <TextInput
                 style={styles.input}
-                placeholder="••••••••"
+                placeholder="••••••••••••••••"
                 placeholderTextColor="#94a3b8"
                 selectionColor="#00A550"
                 secureTextEntry={!showPassword}
@@ -287,14 +287,25 @@ export default function SigninPage() {
 }
 
 
-const { width, height } = Dimensions.get('screen');
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const guidelineBaseWidth = 375;
-const scale = (size) => (width / guidelineBaseWidth) * size;
-const normalize = (size) => Math.round(scale(size));
+const BASE_WIDTH = 375;
 
-const isSmallDevice = width < 360;
-const isLargeDevice = width > 410;
+// Stable clamped scaling (prevents stretch on 414+)
+const scale = (size) => {
+  const scaled = (SCREEN_WIDTH / BASE_WIDTH) * size;
+  return Math.min(Math.max(scaled, size * 0.9), size * 1.15);
+};
+
+const normalize = (size) =>
+  Math.round(scale(size));
+
+const spacing = (multiplier) =>
+  normalize(8 * multiplier);
+
+// Responsive helpers
+const isSmallDevice = SCREEN_WIDTH <= 360;
+const isLargeDevice = SCREEN_WIDTH >= 412;
 
 const styles = StyleSheet.create({
   container: {
@@ -304,17 +315,17 @@ const styles = StyleSheet.create({
 
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'flex-start', // 🔥 important change
-    paddingHorizontal: normalize(20),
-    paddingTop: normalize(isSmallDevice ? 24 : 32),
-    paddingBottom: normalize(30),
+    justifyContent: 'flex-start',
+    paddingHorizontal: spacing(2.5),
+    paddingTop: spacing(isSmallDevice ? 3 : 4),
+    paddingBottom: spacing(4),
   },
 
   /* ---------------- LOGO ---------------- */
 
   logoSection: {
     alignItems: 'center',
-    marginBottom: normalize(20),
+    marginBottom: spacing(3),
   },
 
   logoBox: {
@@ -323,8 +334,8 @@ const styles = StyleSheet.create({
   },
 
   logoImage: {
-    width: width * 0.32,
-    height: width * 0.32,
+    width: normalize(120),
+    height: normalize(120),
     resizeMode: 'contain',
   },
 
@@ -332,41 +343,42 @@ const styles = StyleSheet.create({
 
   card: {
     backgroundColor: '#fff',
-    borderRadius: normalize(18),
-    paddingHorizontal: normalize(22),
-    paddingVertical: normalize(28),
+    borderRadius: normalize(20),
+    paddingHorizontal: spacing(3),
+    paddingVertical: spacing(3.5),
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: 'rgba(15,23,42,0.06)',
 
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: normalize(10) },
     shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowRadius: normalize(20),
+    elevation: 6,
   },
 
   title: {
     fontSize: normalize(isLargeDevice ? 26 : 24),
     fontWeight: '700',
     color: '#0f172a',
-    marginBottom: normalize(8),
+    marginBottom: spacing(1),
+    letterSpacing: 0.2,
   },
 
   subtitle: {
     fontSize: normalize(14),
     color: '#64748b',
-    marginBottom: normalize(22),
+    marginBottom: spacing(3),
   },
 
   /* ---------------- ERROR ---------------- */
 
   errorBox: {
-    backgroundColor: '#fee2e2',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#fecaca',
-    borderRadius: normalize(10),
-    padding: normalize(12),
-    marginBottom: normalize(18),
+    borderColor: '#FECACA',
+    borderRadius: normalize(12),
+    padding: spacing(1.5),
+    marginBottom: spacing(2.5),
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -376,48 +388,53 @@ const styles = StyleSheet.create({
     fontSize: normalize(13),
     flex: 1,
     fontWeight: '500',
-    marginLeft: normalize(8),
+    marginLeft: spacing(1),
   },
 
   /* ---------------- FORM ---------------- */
 
   formGroup: {
-    marginBottom: normalize(18),
+    marginBottom: spacing(2.5),
   },
 
   label: {
     fontSize: normalize(11),
     fontWeight: '700',
     color: '#64748b',
-    marginBottom: normalize(8),
+    marginBottom: spacing(1),
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
   },
 
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    borderWidth: 1.2,
+    borderWidth: normalize(1),
     borderColor: '#e2e8f0',
-    borderRadius: normalize(12),
-    paddingHorizontal: normalize(14),
-    minHeight: normalize(50),
+    borderRadius: normalize(14),
+    paddingHorizontal: spacing(1.75),
+    minHeight: normalize(54),
   },
 
   inputIcon: {
-    marginRight: normalize(10),
+    marginRight: spacing(1.25),
   },
 
   input: {
     flex: 1,
     fontSize: normalize(16),
     color: '#334155',
-    paddingVertical: Platform.OS === 'ios' ? normalize(14) : normalize(10),
+    paddingVertical: Platform.OS === 'ios'
+      ? spacing(1.5)
+      : spacing(1),
   },
 
   eyeIcon: {
-    padding: normalize(6),
+    minWidth: normalize(44),
+    minHeight: normalize(44),
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   /* ---------------- ACTIONS ---------------- */
@@ -425,7 +442,7 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    marginBottom: normalize(22),
+    marginBottom: spacing(3),
   },
 
   forgotPassword: {
@@ -438,11 +455,17 @@ const styles = StyleSheet.create({
 
   signInBtn: {
     backgroundColor: '#00A550',
-    borderRadius: normalize(14),
-    minHeight: normalize(52),
+    borderRadius: normalize(16),
+    minHeight: normalize(56),
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: normalize(18),
+    marginBottom: spacing(2.5),
+
+    shadowColor: '#00A550',
+    shadowOffset: { width: 0, height: normalize(8) },
+    shadowOpacity: 0.25,
+    shadowRadius: normalize(18),
+    elevation: 6,
   },
 
   signInBtnDisabled: {
@@ -451,8 +474,9 @@ const styles = StyleSheet.create({
 
   signInBtnText: {
     color: '#fff',
-    fontSize: normalize(15),
+    fontSize: normalize(16),
     fontWeight: '700',
+    letterSpacing: 0.3,
   },
 
   /* ---------------- DIVIDER ---------------- */
@@ -460,17 +484,17 @@ const styles = StyleSheet.create({
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: normalize(18),
+    marginVertical: spacing(2.5),
   },
 
   dividerLine: {
     flex: 1,
-    height: 1,
+    height: normalize(1),
     backgroundColor: '#e5e7eb',
   },
 
   dividerOr: {
-    paddingHorizontal: normalize(12),
+    paddingHorizontal: spacing(1.5),
     fontSize: normalize(12),
     color: '#94a3b8',
     fontWeight: '500',
@@ -482,18 +506,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: normalize(14),
-    minHeight: normalize(52),
+    borderWidth: normalize(1),
+    borderColor: '#e5e7eb',
+    borderRadius: normalize(16),
+    minHeight: normalize(56),
     backgroundColor: '#ffffff',
-    marginBottom: normalize(22),
   },
 
   googleIcon: {
     width: normalize(20),
     height: normalize(20),
-    marginRight: normalize(10),
+    marginRight: spacing(1.25),
     resizeMode: 'contain',
   },
 
@@ -504,18 +527,6 @@ const styles = StyleSheet.create({
   },
 
   /* ---------------- FOOTER ---------------- */
-
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: normalize(24),
-  },
-
-  dividerText: {
-    paddingHorizontal: normalize(12),
-    fontSize: normalize(12),
-    color: '#94a3b8',
-  },
 
   footer: {
     textAlign: 'center',

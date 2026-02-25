@@ -541,10 +541,13 @@ function ActionButton({ icon, label, onPress, variant = 'primary' }) {
 // ==========================
 // FEDASH – MODERN COMPACT UI
 // ==========================
+const { width } = Dimensions.get('screen');
+const guidelineBaseWidth = 375;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f2f5f9',
+    backgroundColor: '#ffffff',
   },
 
   scrollView: {
@@ -552,119 +555,134 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    paddingBottom: SPACING.lg,
+    paddingTop: normalize(16),
+    paddingBottom: normalize(32),
   },
 
-  // ==========================
-  // SEARCH
-  // ==========================
+  /* =========================
+     SEARCH
+  ========================= */
+
   searchSection: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.sm,
+    paddingHorizontal: normalize(16),
+    marginBottom: normalize(12),
   },
 
   searchInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: normalize(44),
-    borderRadius: normalize(8),
+    minHeight: normalize(44),
+    borderRadius: normalize(12),
     backgroundColor: '#ffffff',
-    paddingHorizontal: SPACING.sm,
+    paddingHorizontal: normalize(14),
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.08)',
+    borderColor: 'rgba(15,23,42,0.05)',
+
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 8,
+    elevation: 3,
   },
 
   searchInput: {
     flex: 1,
-    marginLeft: SPACING.xs,
-    fontSize: TYPO.body,
+    marginLeft: normalize(8),
+    fontSize: normalize(14),
     fontWeight: '500',
     color: '#0f172a',
   },
 
-  // ==========================
-  // CARD (Compact Professional)
-  // ==========================
+  /* =========================
+     CASE CARD
+  ========================= */
+
   caseCard: {
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
+    marginHorizontal: normalize(16),
+    marginBottom: normalize(16),
     backgroundColor: '#ffffff',
-    borderRadius: normalize(10),
-    padding: SPACING.md,
+    borderRadius: normalize(12),
+    padding: normalize(16),
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(15,23,42,0.05)',
+
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 8,
+    elevation: 3,
   },
 
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: SPACING.sm,
+    marginBottom: normalize(12),
   },
 
   titleGroup: {
     flex: 1,
-    paddingRight: SPACING.xs,
+    paddingRight: normalize(8),
   },
 
   cardTitle: {
     fontSize: normalize(16),
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#0f172a',
   },
 
   cardSubtitle: {
-    fontSize: normalize(12),
+    fontSize: normalize(13),
     fontWeight: '500',
     color: '#64748b',
-    marginTop: SPACING.xxs,
+    marginTop: normalize(4),
   },
 
-  // ==========================
-  // STATUS BADGE (Flat Minimal)
-  // ==========================
+  /* =========================
+     STATUS BADGE
+  ========================= */
+
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: normalize(3),
+    paddingVertical: normalize(4),
     paddingHorizontal: normalize(8),
-    borderRadius: normalize(6),
+    borderRadius: normalize(8),
   },
 
   statusText: {
-    fontSize: normalize(10),
+    fontSize: normalize(11),
     fontWeight: '600',
-    letterSpacing: 0.4,
-    marginLeft: SPACING.xxs,
+    marginLeft: normalize(4),
     textTransform: 'uppercase',
   },
 
-  // ==========================
-  // DETAILS GRID (Tighter)
-  // ==========================
+  /* =========================
+     DETAILS GRID
+  ========================= */
+
   detailsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginBottom: SPACING.sm,
+    marginBottom: normalize(12),
   },
 
   detailItem: {
-    width: (getDeviceWidth() - SPACING.md * 2 - SPACING.sm) / 2,
+    width: (width - normalize(16) * 2 - normalize(12)) / 2,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: SPACING.sm,
+    marginBottom: normalize(12),
   },
 
   detailIconBox: {
-    width: normalize(30),
-    height: normalize(30),
-    borderRadius: normalize(6),
-    backgroundColor: '#eef2ff',
+    width: normalize(36),
+    height: normalize(36),
+    borderRadius: normalize(8),
+    backgroundColor: '#eff6ff',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: SPACING.xs,
+    marginRight: normalize(8),
   },
 
   detailContent: {
@@ -672,51 +690,54 @@ const styles = StyleSheet.create({
   },
 
   detailLabel: {
-    fontSize: normalize(10),
-    fontWeight: '500',
+    fontSize: normalize(11),
+    fontWeight: '600',
     color: '#94a3b8',
-    marginBottom: 2,
+    marginBottom: normalize(2),
     textTransform: 'uppercase',
   },
 
   detailValue: {
-    fontSize: normalize(13),
+    fontSize: normalize(14),
     fontWeight: '600',
-    color: '#334155',
+    color: '#0f172a',
   },
 
-  // ==========================
-  // ADDRESS BOX (Subtle)
-  // ==========================
+  /* =========================
+     ADDRESS BOX
+  ========================= */
+
   addressBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: SPACING.xs,
-    paddingHorizontal: SPACING.sm,
+    paddingVertical: normalize(10),
+    paddingHorizontal: normalize(12),
     backgroundColor: '#f8fafc',
     borderRadius: normalize(8),
-    marginBottom: SPACING.sm,
+    marginBottom: normalize(12),
   },
 
   addressText: {
     flex: 1,
-    fontSize: normalize(12),
+    fontSize: normalize(14),
     fontWeight: '500',
-    color: '#475569',
-    lineHeight: normalize(18),
-    marginLeft: SPACING.xs,
+    color: '#64748b',
+    lineHeight: normalize(20),
+    marginLeft: normalize(8),
   },
 
-  // ==========================
-  // ACTION BUTTON
-  // ==========================
+  /* =========================
+     ACTION BUTTONS
+  ========================= */
+
   actionButtons: {
     flexDirection: 'row',
+    marginTop: normalize(4),
   },
 
   actionButton: {
     flex: 1,
-    height: normalize(40),
+    minHeight: normalize(44),
     borderRadius: normalize(8),
     justifyContent: 'center',
     alignItems: 'center',
@@ -724,19 +745,25 @@ const styles = StyleSheet.create({
   },
 
   actionButtonPrimary: {
-    backgroundColor: '#00A550',
+    backgroundColor: '#0AA550',
+
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 8,
+    elevation: 3,
   },
 
   actionButtonSecondary: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.1)',
+    borderColor: 'rgba(15,23,42,0.05)',
   },
 
   actionButtonText: {
-    fontSize: normalize(13),
+    fontSize: normalize(14),
     fontWeight: '600',
-    marginLeft: SPACING.xxs,
+    marginLeft: normalize(6),
     color: '#1e40af',
   },
 
@@ -744,9 +771,10 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
 
-  // ==========================
-  // STATES
-  // ==========================
+  /* =========================
+     STATES
+  ========================= */
+
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -755,63 +783,76 @@ const styles = StyleSheet.create({
   },
 
   loadingText: {
-    fontSize: normalize(13),
+    fontSize: normalize(14),
     fontWeight: '500',
     color: '#64748b',
-    marginTop: SPACING.xs,
+    marginTop: normalize(10),
   },
 
   emptyCard: {
-    marginHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
-    paddingHorizontal: SPACING.md,
+    marginHorizontal: normalize(16),
+    paddingVertical: normalize(48),
+    paddingHorizontal: normalize(24),
     backgroundColor: '#ffffff',
-    borderRadius: normalize(10),
+    borderRadius: normalize(12),
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
+    borderColor: 'rgba(15,23,42,0.05)',
+
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 8,
+    elevation: 3,
   },
 
   emptyText: {
-    marginTop: SPACING.sm,
-    fontSize: normalize(13),
+    marginTop: normalize(12),
+    fontSize: normalize(14),
     fontWeight: '500',
     color: '#64748b',
     textAlign: 'center',
   },
 
   errorBox: {
-    marginHorizontal: SPACING.md,
-    marginVertical: SPACING.sm,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.md,
-    backgroundColor: '#fef2f2',
-    borderRadius: normalize(8),
-    borderWidth: 1,
-    borderColor: '#fee2e2',
+    marginHorizontal: normalize(16),
+    marginBottom: normalize(16),
+    paddingVertical: normalize(14),
+    paddingHorizontal: normalize(14),
+    backgroundColor: '#ffffff',
+    borderRadius: normalize(12),
+    borderLeftWidth: 3,
+    borderLeftColor: '#dc2626',
+
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 8,
+    elevation: 3,
   },
 
   errorText: {
-    fontSize: normalize(13),
+    fontSize: normalize(14),
     fontWeight: '500',
     color: '#dc2626',
     textAlign: 'center',
   },
 
   retryBtn: {
-    marginTop: SPACING.sm,
+    marginTop: normalize(12),
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: normalize(8),
+    paddingHorizontal: normalize(18),
+    paddingVertical: normalize(10),
     backgroundColor: '#1e40af',
-    borderRadius: normalize(6),
+    borderRadius: normalize(8),
     alignSelf: 'center',
+    minHeight: normalize(44),
   },
 
   retryText: {
-    marginLeft: SPACING.xs,
-    fontSize: normalize(12),
+    marginLeft: normalize(6),
+    fontSize: normalize(14),
     fontWeight: '600',
     color: '#ffffff',
   },

@@ -3,6 +3,7 @@ import {
   View,
   Text,
   ScrollView,
+  Dimensions,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
@@ -13,6 +14,11 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
+
+const { width } = Dimensions.get('screen');
+const guidelineBaseWidth = 375;
+const scale = (size) => (width / guidelineBaseWidth) * size;
+const normalize = (size) => Math.round(scale(size));
 
 export default function BankAdminDash() {
   const { apiClient } = useAuth();
@@ -302,61 +308,316 @@ export default function BankAdminDash() {
   );
 }
 
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  content: { padding: 16, paddingBottom: 32 },
+  container: {
+    flex: 1,
+    backgroundColor: '#f1f5f9',
+  },
 
-  // Header
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
-  headerTitle: { fontSize: 24, fontWeight: '700', color: '#0f172a' },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+  },
 
-  // Metrics Grid
-  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 },
-  metric: { flex: 1, minWidth: '48%', backgroundColor: '#fff', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  metricLabel: { fontSize: 11, fontWeight: '600', color: '#64748b', marginBottom: 8 },
-  metricValue: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
+  content: {
+    paddingHorizontal: normalize(20),
+    paddingTop: normalize(20),
+    paddingBottom: normalize(40),
+  },
 
-  // Pending Card
-  pendingCard: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#fecaca', padding: 16, marginBottom: 20 },
-  pendingHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  pendingTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
-  pendingAmount: { fontSize: 16, fontWeight: '700', color: '#dc2626' },
-  pendingInfo: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: '#fef3c7', borderRadius: 8 },
-  pendingText: { fontSize: 12, color: '#0f172a', fontWeight: '500' },
-  openButton: { backgroundColor: '#2563eb', borderRadius: 8, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
-  openButtonText: { fontSize: 14, fontWeight: '600', color: '#fff' },
+  /* ================= HEADER ================= */
 
-  // Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContainer: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '90%' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  modalTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: normalize(28),
+  },
 
-  // List
-  listContainer: { padding: 12 },
-  collectionItem: { backgroundColor: '#f8fafc', borderRadius: 10, borderWidth: 1, borderColor: '#e5e7eb', padding: 12, marginBottom: 12 },
-  itemInfo: { marginBottom: 10 },
-  loanNumber: { fontSize: 13, fontWeight: '700', color: '#0f172a', marginBottom: 6 },
-  itemDetails: { gap: 4 },
-  detailText: { fontSize: 11, color: '#64748b' },
-  amountBox: { marginBottom: 10, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: '#f0fdf4', borderRadius: 6 },
-  amount: { fontSize: 14, fontWeight: '700', color: '#16a34a', textAlign: 'center' },
+  headerTitle: {
+    fontSize: normalize(26),
+    fontWeight: '800',
+    color: '#0f172a',
+    letterSpacing: 0.3,
+  },
 
-  // Buttons
-  actionButtons: { flexDirection: 'row', gap: 8 },
-  btn: { flex: 1, paddingVertical: 10, borderRadius: 6, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
-  approveBtn: { backgroundColor: '#2563eb' },
-  rejectBtn: { backgroundColor: '#fee2e2', borderWidth: 1, borderColor: '#fecaca' },
-  btnText: { fontSize: 12, fontWeight: '600', color: '#fff' },
+  /* ================= METRICS GRID ================= */
 
-  // Rejection Input
-  reasonInputSection: { gap: 8 },
-  reasonInput: { backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 8, fontSize: 12, minHeight: 60 },
-  submitBtn: { paddingVertical: 10, borderRadius: 6, justifyContent: 'center', alignItems: 'center' },
-  submitBtnText: { fontSize: 12, fontWeight: '600', color: '#fff' },
+  metricsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: normalize(28),
+    gap: normalize(16),
+  },
 
-  // Empty State
-  emptyContainer: { justifyContent: 'center', alignItems: 'center', paddingVertical: 60 },
-  emptyText: { fontSize: 14, color: '#64748b', marginTop: 12 },
+  metric: {
+    flexGrow: 1,
+    flexBasis: '47%',
+    backgroundColor: '#ffffff',
+    borderRadius: normalize(18),
+    padding: normalize(18),
+
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 14,
+    elevation: 4,
+  },
+
+  metricLabel: {
+    fontSize: normalize(11),
+    fontWeight: '700',
+    color: '#64748b',
+    marginBottom: normalize(10),
+    letterSpacing: 1,
+  },
+
+  metricValue: {
+    fontSize: normalize(18),
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+
+  /* ================= PENDING CARD ================= */
+
+  pendingCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: normalize(22),
+    padding: normalize(22),
+
+    shadowColor: '#000',
+    shadowOpacity: 0.07,
+    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 18,
+    elevation: 6,
+  },
+
+  pendingHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: normalize(16),
+  },
+
+  pendingTitle: {
+    fontSize: normalize(14),
+    fontWeight: '800',
+    color: '#0f172a',
+    letterSpacing: 0.8,
+  },
+
+  pendingAmount: {
+    fontSize: normalize(20),
+    fontWeight: '800',
+    color: '#dc2626',
+  },
+
+  pendingInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: normalize(10),
+    paddingVertical: normalize(12),
+    paddingHorizontal: normalize(14),
+    backgroundColor: '#fef2f2',
+    borderRadius: normalize(14),
+    marginBottom: normalize(20),
+  },
+
+  pendingText: {
+    fontSize: normalize(13),
+    fontWeight: '600',
+    color: '#7f1d1d',
+  },
+
+  openButton: {
+    backgroundColor: '#2563eb',
+    borderRadius: normalize(14),
+    paddingVertical: normalize(14),
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: normalize(8),
+
+    shadowColor: '#2563eb',
+    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 12,
+    elevation: 5,
+  },
+
+  openButtonText: {
+    fontSize: normalize(15),
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+
+  /* ================= MODAL ================= */
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.6)',
+    justifyContent: 'flex-end',
+  },
+
+  modalContainer: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: normalize(28),
+    borderTopRightRadius: normalize(28),
+    height: '92%',
+    paddingTop: normalize(10),
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: normalize(22),
+    paddingVertical: normalize(18),
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+
+  modalTitle: {
+    fontSize: normalize(18),
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+
+  /* ================= LIST ================= */
+
+  listContainer: {
+    paddingHorizontal: normalize(20),
+    paddingTop: normalize(20),
+  },
+
+  collectionItem: {
+    backgroundColor: '#ffffff',
+    borderRadius: normalize(20),
+    padding: normalize(18),
+    marginBottom: normalize(18),
+
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 14,
+    elevation: 3,
+  },
+
+  itemInfo: {
+    marginBottom: normalize(14),
+  },
+
+  loanNumber: {
+    fontSize: normalize(15),
+    fontWeight: '800',
+    color: '#0f172a',
+    marginBottom: normalize(6),
+  },
+
+  itemDetails: {
+    gap: normalize(6),
+  },
+
+  detailText: {
+    fontSize: normalize(12),
+    fontWeight: '500',
+    color: '#64748b',
+  },
+
+  amountBox: {
+    paddingVertical: normalize(10),
+    paddingHorizontal: normalize(12),
+    backgroundColor: '#ecfdf5',
+    borderRadius: normalize(12),
+    marginBottom: normalize(16),
+  },
+
+  amount: {
+    fontSize: normalize(15),
+    fontWeight: '800',
+    color: '#16a34a',
+    textAlign: 'center',
+  },
+
+  /* ================= ACTION BUTTONS ================= */
+
+  actionButtons: {
+    flexDirection: 'row',
+    gap: normalize(12),
+  },
+
+  btn: {
+    flex: 1,
+    paddingVertical: normalize(12),
+    borderRadius: normalize(14),
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: normalize(6),
+  },
+
+  approveBtn: {
+    backgroundColor: '#2563eb',
+  },
+
+  rejectBtn: {
+    backgroundColor: '#fff1f2',
+    borderWidth: 1,
+    borderColor: '#fecdd3',
+  },
+
+  btnText: {
+    fontSize: normalize(13),
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+
+  /* ================= REJECTION INPUT ================= */
+
+  reasonInputSection: {
+    gap: normalize(12),
+  },
+
+  reasonInput: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: normalize(14),
+    paddingHorizontal: normalize(14),
+    paddingVertical: normalize(12),
+    fontSize: normalize(13),
+    minHeight: normalize(80),
+    textAlignVertical: 'top',
+  },
+
+  submitBtn: {
+    paddingVertical: normalize(12),
+    borderRadius: normalize(14),
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  submitBtnText: {
+    fontSize: normalize(13),
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+
+  /* ================= EMPTY STATE ================= */
+
+  emptyContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: normalize(80),
+  },
+
+  emptyText: {
+    fontSize: normalize(15),
+    fontWeight: '600',
+    color: '#64748b',
+    marginTop: normalize(16),
+  },
 });

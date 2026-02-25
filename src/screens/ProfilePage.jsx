@@ -11,55 +11,58 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import Logo from '../components/Logo';
 
-// Define styles OUTSIDE component
-const { width } = Dimensions.get('window');
-const BASE = 375;
-const scale = (s) => (width / BASE) * s;
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const BASE_WIDTH = 375;
 
-const S4 = scale(4);
-const S8 = scale(8);
-const S12 = scale(12);
-const S16 = scale(16);
-const S20 = scale(20);
-const S24 = scale(24);
-const S32 = scale(32);
+const scale = (size) => {
+  const scaled = (SCREEN_WIDTH / BASE_WIDTH) * size;
+  return Math.min(Math.max(scaled, size * 0.9), size * 1.2);
+};
+
+const normalize = (size) =>
+  Math.round(scale(size));
+
+const spacing = (multiplier) => normalize(8 * multiplier);
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#ffffff',
   },
 
   centerContent: {
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: spacing(3),
   },
 
   loadingText: {
-    marginTop: S12,
-    fontSize: scale(14),
+    marginTop: spacing(2),
+    fontSize: normalize(14),
+    fontWeight: '500',
     color: '#64748b',
   },
 
-  /* HEADER */
+  /* ================= HEADER ================= */
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: S24,
-    backgroundColor: '#ffffff',
-    marginBottom: S16,
+    paddingHorizontal: spacing(3),
+    paddingVertical: spacing(3),
+    backgroundColor: '#FFFFFF',
+    marginBottom: spacing(2.5),
   },
 
   avatar: {
-    width: scale(64),
-    height: scale(64),
-    borderRadius: scale(32),
-    backgroundColor: '#ecfdf5',
+    width: normalize(72),
+    height: normalize(72),
+    borderRadius: normalize(36),
+    backgroundColor: '#ECFDF5',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: S16,
+    marginRight: spacing(2.5),
   },
 
   headerText: {
@@ -67,106 +70,130 @@ const styles = StyleSheet.create({
   },
 
   userName: {
-    fontSize: scale(18),
+    fontSize: normalize(20),
     fontWeight: '700',
     color: '#0f172a',
+    letterSpacing: 0.2,
   },
 
   userStatus: {
-    fontSize: scale(13),
+    fontSize: normalize(13),
     color: '#64748b',
-    marginTop: S4,
+    marginTop: spacing(0.5),
   },
 
   rolesContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: S8,
+    marginTop: spacing(1.5),
   },
 
   roleBadge: {
-    paddingHorizontal: S8,
-    paddingVertical: scale(4),
-    borderRadius: 999,
-    marginRight: S8,
-    marginBottom: scale(4),
+    paddingHorizontal: spacing(1.5),
+    paddingVertical: spacing(0.5),
+    borderRadius: normalize(999),
+    marginRight: spacing(1),
+    marginBottom: spacing(1),
   },
 
   roleText: {
-    fontSize: scale(11),
+    fontSize: normalize(11),
     fontWeight: '600',
+    letterSpacing: 0.4,
   },
 
-  /* GROUP */
+  /* ================= GROUP ================= */
+
   group: {
-    backgroundColor: '#ffffff',
-    marginBottom: S16,
-    paddingVertical: S12,
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: spacing(2),
+    marginBottom: spacing(2.5),
+    borderRadius: normalize(18),
+    paddingVertical: spacing(1),
+
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: normalize(6) },
+    shadowOpacity: 0.04,
+    shadowRadius: normalize(14),
+    elevation: 2,
   },
 
   groupTitle: {
-    fontSize: scale(12),
+    fontSize: normalize(12),
     fontWeight: '600',
     color: '#94a3b8',
-    paddingHorizontal: S24,
-    marginBottom: S8,
+    paddingHorizontal: spacing(2.5),
+    paddingBottom: spacing(1),
     textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
 
-  /* ROW */
+  /* ================= ROW ================= */
+
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: S24,
-    paddingVertical: S16,
-    borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    paddingHorizontal: spacing(2.5),
+    paddingVertical: spacing(2),
+    minHeight: normalize(52),
   },
 
   rowContent: {
     flex: 1,
-    marginLeft: S12,
+    marginLeft: spacing(2),
   },
 
   rowLabel: {
-    fontSize: scale(11),
+    fontSize: normalize(11),
     color: '#94a3b8',
-    marginBottom: scale(2),
+    marginBottom: spacing(0.5),
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
 
   rowValue: {
-    fontSize: scale(14),
+    fontSize: normalize(15),
     fontWeight: '500',
     color: '#0f172a',
   },
 
-  /* ERROR */
+  /* ================= ERROR ================= */
+
   errorContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: S24,
-    paddingVertical: S12,
+    marginHorizontal: spacing(2),
+    marginBottom: spacing(2.5),
+    paddingHorizontal: spacing(2),
+    paddingVertical: spacing(1.5),
+    backgroundColor: '#FEF2F2',
+    borderRadius: normalize(14),
+    borderWidth: normalize(1),
+    borderColor: '#FECACA',
   },
 
   errorText: {
-    marginLeft: S8,
-    color: '#ef4444',
-    fontSize: scale(12),
+    marginLeft: spacing(1),
+    color: '#EF4444',
+    fontSize: normalize(13),
+    fontWeight: '500',
   },
 
-  /* LOGOUT */
+  /* ================= LOGOUT ================= */
+
   logoutRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: S24,
-    paddingVertical: S16,
+    paddingHorizontal: spacing(2.5),
+    paddingVertical: spacing(2),
+    minHeight: normalize(52),
   },
 
   logoutText: {
-    marginLeft: S12,
-    fontSize: scale(14),
+    marginLeft: spacing(2),
+    fontSize: normalize(15),
     fontWeight: '600',
-    color: '#ef4444',
+    color: '#EF4444',
   },
 });
 

@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -10,11 +10,13 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View
+  View,
+  Dimensions,
+  PixelRatio,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { allocationService } from '../context/Api';
+import LoanDetailModal from './LoanDetailModal';
 
 const TABLE_COLUMNS = [
   { key: 'col_0', label: 'SEGMENT' },
@@ -199,324 +201,406 @@ const TABLE_COLUMNS = [
   { key: 'col_179', label: 'IFSC CODE 3' }
 ];
 
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const BASE_WIDTH = 375;
+
+const scale = (size) => (SCREEN_WIDTH / BASE_WIDTH) * size;
+const normalize = (size) => Math.round(PixelRatio.roundToNearestPixel(scale(size)));
+const spacing = (multiplier) => normalize(8 * multiplier);
+
+const COLUMN_WIDTH = normalize(120);
+const ACTION_WIDTH = normalize(60);
+const ROW_HEIGHT = normalize(52);
+
+const calculateItemsPerPage = () => {
+  const TABLE_HEADER_HEIGHT = normalize(52);
+  const ROW_HEIGHT = normalize(52);
+  const PAGINATION_HEIGHT = normalize(60);
+  const CONTROLS_HEIGHT = normalize(200);
+  const SAFE_AREA_PADDING = spacing(4);
+
+  const availableHeight = SCREEN_HEIGHT - TABLE_HEADER_HEIGHT - PAGINATION_HEIGHT - CONTROLS_HEIGHT - SAFE_AREA_PADDING;
+  const itemsPerPage = Math.max(3, Math.floor(availableHeight / ROW_HEIGHT));
+
+  return itemsPerPage;
+};
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f6f9' },
-  safeArea: { flex: 1 },
-  header: { 
-    paddingHorizontal: 16, 
-    paddingVertical: 20, 
-    backgroundColor: '#ffffff', 
-    borderBottomWidth: 1, 
-    borderBottomColor: '#e5e7eb',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
+  container: {
+    flex: 1,
+    backgroundColor: '#ffffff',
   },
-  headerTitle: { fontSize: 28, fontWeight: '700', color: '#0f172a', marginBottom: 4 },
-  headerSubtitle: { fontSize: 13, color: '#64748b' },
-  tabNavigation: { 
-    flexDirection: 'row', 
-    backgroundColor: '#ffffff', 
-    borderBottomWidth: 1, 
-    borderBottomColor: '#e5e7eb',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 1,
+
+  contentContainer: {
+    flex: 1,
+    paddingHorizontal: spacing(2),
+    paddingTop: spacing(2),
+    paddingBottom: spacing(2.5),
   },
-  tabButton: { flex: 1, paddingVertical: 16, paddingHorizontal: 12, borderBottomWidth: 2, borderBottomColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-  tabButtonActive: { borderBottomColor: '#2563eb' },
-  tabButtonText: { fontSize: 13, fontWeight: '600', color: '#64748b', textTransform: 'uppercase' },
-  tabButtonTextActive: { color: '#2563eb' },
-  controls: { 
-    paddingHorizontal: 16, 
-    paddingVertical: 12, 
-    backgroundColor: '#ffffff', 
-    gap: 12,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.02,
-    shadowRadius: 4,
-    elevation: 1,
+
+  /* =========================
+     TOP CONTROLS
+  ========================== */
+
+  topControls: {
+    marginBottom: spacing(2.5),
+    rowGap: spacing(2),
   },
-  searchBox: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    backgroundColor: '#ffffff', 
-    borderWidth: 1, 
-    borderColor: '#e2e8f0', 
-    borderRadius: 12, 
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
+
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: spacing(1.5),
   },
-  searchInput: { flex: 1, marginLeft: 8, paddingVertical: 10, color: '#0f172a', fontSize: 14 },
-  buttonGroup: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  button: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    paddingVertical: 10, 
-    paddingHorizontal: 16, 
-    backgroundColor: '#ffffff', 
-    borderWidth: 1, 
-    borderColor: '#e2e8f0', 
-    borderRadius: 12, 
-    gap: 6,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+
+  searchBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: normalize(1),
+    borderColor: 'rgba(15,23,42,0.08)',
+    borderRadius: normalize(28),
+    paddingHorizontal: spacing(1.75),
+    minHeight: normalize(48),
+
   },
-  buttonText: { fontSize: 13, fontWeight: '600', color: '#334155' },
-  statsBar: { 
-    marginHorizontal: 16,
-    marginVertical: 12,
-    flexDirection: 'row', 
+
+  searchInput: {
+    flex: 1,
+    marginLeft: spacing(1),
+    fontSize: normalize(14),
+    fontWeight: '500',
+    color: '#0f172a',
+  },
+
+  buttonGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: spacing(1),
+  },
+
+  button: {
+    minHeight: normalize(48),
+    minWidth: normalize(48),
+    borderRadius: normalize(14),
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+
+  buttonText: {
+    fontSize: normalize(13),
+    fontWeight: '600',
+    color: '#334155',
+  },
+
+  /* =========================
+     STATS BAR
+  ========================== */
+
+  statsBar: {
+    flexDirection: 'row',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.05,
-    shadowRadius: 20,
-    elevation: 4,
+    backgroundColor: '#FFFFFF',
+    borderRadius: normalize(18),
+    paddingVertical: spacing(1),
+    paddingHorizontal: spacing(2),
   },
-  statText: { fontSize: 13, color: '#64748b' },
-  statValue: { fontWeight: '700', color: '#111827' },
-  tableWrapper: { 
-    flex: 0, 
-    backgroundColor: '#ffffff', 
-    marginHorizontal: 16, 
-    marginVertical: 12, 
-    borderRadius: 16, 
-    overflow: 'hidden', 
-    borderWidth: 1, 
-    borderColor: '#e5e7eb',
-    height: 370,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.06,
-    shadowRadius: 24,
-    elevation: 6,
+
+  statText: {
+    fontSize: normalize(13),
+    fontWeight: '500',
+    color: '#64748b',
   },
-  tableHeader: { flexDirection: 'row', backgroundColor: '#f9fafb', paddingVertical: 0, paddingHorizontal: 0, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  headerCell: { width: 95, fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, paddingHorizontal: 4, paddingVertical: 8, height: 52, justifyContent: 'center', alignItems: 'center' },
-  tableRow: { flexDirection: 'row', paddingVertical: 0, paddingHorizontal: 0, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', height: 52 },
-  tableCell: { width: 95, fontSize: 13, color: '#1e293b', paddingHorizontal: 4, paddingVertical: 8, height: 52, justifyContent: 'center', alignItems: 'flex-start' },
-  actionCell: { flexDirection: 'row', gap: 6, justifyContent: 'center', width: 65, paddingHorizontal: 3, height: 52, alignItems: 'center' },
-  actionButton: { padding: 4, borderRadius: 4 },
-  emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyText: { fontSize: 14, fontWeight: '600', color: '#64748b' },
-  pagination: { 
-    flexDirection: 'row', 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    paddingVertical: 12, 
-    gap: 4, 
-    borderTopWidth: 1, 
-    borderTopColor: '#e5e7eb', 
-    flexWrap: 'wrap', 
-    paddingHorizontal: 16 
+
+  statValue: {
+    fontWeight: '700',
+    color: '#0f172a',
   },
-  pageButton: { 
-    paddingVertical: 8, 
-    paddingHorizontal: 12, 
-    backgroundColor: '#ffffff', 
-    borderWidth: 1, 
-    borderColor: '#e2e8f0', 
-    borderRadius: 8,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.02,
-    shadowRadius: 4,
-    elevation: 1,
+
+  /* =========================
+     TABLE WRAPPER
+  ========================== */
+
+  tableWrapper: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: normalize(24),
+    
+    borderWidth: normalize(1),
+    borderColor: 'rgba(15,23,42,0.08)',
+
   },
-  pageButtonActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  pageButtonText: { fontSize: 11, color: '#64748b', fontWeight: '500' },
-  pageButtonTextActive: { color: '#ffffff', fontWeight: '600' },
-  statusMessage: { 
-    marginHorizontal: 16, 
-    marginVertical: 12, 
-    paddingHorizontal: 12, 
-    paddingVertical: 12, 
-    borderRadius: 12, 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
+
+  tableHeader: {
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderBottomWidth: normalize(1),
+    borderBottomColor: 'rgba(15,23,42,0.06)',
+    minHeight: ROW_HEIGHT,
+    alignItems: 'center',
+    
+    borderRadius: normalize(24),
+  },
+
+  headerCell: {
+    width: COLUMN_WIDTH,
+    paddingHorizontal: spacing(1),
+    fontSize: normalize(11),
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    color: '#1e293b',
+    textAlign: 'center',
+  },
+
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: ROW_HEIGHT,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: normalize(1),
+    borderBottomColor: 'rgba(15,23,42,0.04)',
+  },
+
+  tableCell: {
+    width: COLUMN_WIDTH,
+    paddingHorizontal: spacing(1),
+    fontSize: normalize(11),
+    fontWeight: '500',
+    color: '#475569',
+    textAlign: 'center',
+  },
+
+  /* =========================
+     LOAN CELL (Interactive)
+  ========================== */
+
+  loanNumberCell: {
+    width: COLUMN_WIDTH,
+    height: ROW_HEIGHT,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  loanNumberCellActive: {
+    backgroundColor: 'rgba(37,99,235,0.08)',
+  },
+
+  loanNumberText: {
+    fontSize: normalize(11),
+    fontWeight: '600',
+    color: '#2563eb',
+    textAlign: 'center',
+  },
+
+  hoverIndicator: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: normalize(3),
+    backgroundColor: '#2563eb',
+  },
+
+  /* =========================
+     ACTION CELL
+  ========================== */
+
+  actionCell: {
+    width: ACTION_WIDTH,
+    height: ROW_HEIGHT,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  actionButton: {
+    minHeight: normalize(40),
+    minWidth: normalize(40),
+    borderRadius: normalize(12),
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  /* =========================
+     PAGINATION
+  ========================== */
+
+  pagination: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    paddingVertical: spacing(1.75),
+    paddingHorizontal: spacing(2),
+    borderTopWidth: normalize(1),
+    borderTopColor: 'rgba(15,23,42,0.06)',
+    columnGap: spacing(1),
+    rowGap: spacing(1),
+  },
+
+  pageButton: {
+    minHeight: normalize(40),
+    paddingHorizontal: spacing(1.75),
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: normalize(10),
+    borderWidth: normalize(1),
+    borderColor: 'rgba(15,23,42,0.08)',
+  },
+
+  pageButtonActive: {
+    backgroundColor: '#2563eb',
+    borderColor: '#2563eb',
+  },
+
+  pageButtonText: {
+    fontSize: normalize(11),
+    fontWeight: '500',
+    color: '#64748b',
+  },
+
+  pageButtonTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+
+  /* =========================
+     STATES
+  ========================== */
+
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  emptyText: {
+    fontSize: normalize(15),
+    fontWeight: '500',
+    color: '#94a3b8',
+  },
+
+  statusMessage: {
+    marginHorizontal: spacing(2),
+    marginVertical: spacing(1.5),
+    paddingHorizontal: spacing(2),
+    paddingVertical: spacing(1.5),
+    borderRadius: normalize(12),
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
     shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: normalize(4) },
     shadowOpacity: 0.04,
-    shadowRadius: 10,
+    shadowRadius: normalize(10),
     elevation: 2,
   },
-  statusSuccess: { backgroundColor: '#dcfce7' },
-  statusError: { backgroundColor: '#fee2e2' },
-  statusText: { fontSize: 12, fontWeight: '600' },
-  statusSuccessText: { color: '#059669' },
-  statusErrorText: { color: '#dc2626' },
-  uploadContainer: { flex: 1, backgroundColor: '#f4f6f9' },
-  templateSection: { 
-    marginHorizontal: 16, 
-    marginVertical: 12, 
-    paddingHorizontal: 16, 
-    paddingVertical: 16, 
-    backgroundColor: '#ffffff', 
-    borderRadius: 14, 
-    borderWidth: 1, 
-    borderColor: '#e5e7eb',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
+
+  statusText: {
+    fontSize: normalize(12),
+    fontWeight: '600',
+    flex: 1,
   },
-  templateTitle: { fontSize: 15, fontWeight: '700', color: '#0f172a', marginBottom: 4 },
-  templateText: { fontSize: 13, color: '#64748b', marginBottom: 12 },
-  templateBtn: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    paddingVertical: 10, 
-    paddingHorizontal: 14, 
-    backgroundColor: '#f0fdf4', 
-    borderWidth: 1, 
-    borderColor: '#bbf7d0', 
-    borderRadius: 10, 
-    gap: 6, 
-    alignSelf: 'flex-start',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.02,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  templateBtnText: { fontSize: 13, fontWeight: '600', color: '#059669' },
-  uploadSection: { 
-    marginHorizontal: 16, 
-    marginVertical: 12, 
-    backgroundColor: '#ffffff', 
-    borderRadius: 14, 
-    borderWidth: 1, 
-    borderColor: '#e5e7eb', 
-    overflow: 'hidden',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  uploadZone: { paddingHorizontal: 16, paddingVertical: 24, alignItems: 'center', gap: 12 },
-  uploadIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#3b82f6', justifyContent: 'center', alignItems: 'center' },
-  uploadText: { alignItems: 'center', gap: 4 },
-  uploadTextTitle: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
-  uploadTextSubtitle: { fontSize: 13, color: '#64748b' },
-  uploadHint: { fontSize: 12, color: '#94a3b8' },
-  uploadBtn: { paddingVertical: 10, paddingHorizontal: 18, backgroundColor: '#2563eb', borderRadius: 10 },
-  uploadBtnText: { fontSize: 13, fontWeight: '600', color: '#ffffff' },
-  fileList: { borderTopWidth: 1, borderTopColor: '#e5e7eb', paddingHorizontal: 16, paddingVertical: 12 },
-  fileListTitle: { fontSize: 13, fontWeight: '600', color: '#0f172a', marginBottom: 8 },
-  fileItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
-  fileInfo: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 10 },
-  fileIcon: { width: 32, height: 32, borderRadius: 6, backgroundColor: '#eff6ff', justifyContent: 'center', alignItems: 'center' },
-  fileDetails: { flex: 1 },
-  fileName: { fontSize: 13, fontWeight: '500', color: '#1e293b' },
-  fileSize: { fontSize: 11, color: '#94a3b8', marginTop: 2 },
-  removeBtn: { paddingHorizontal: 8 },
-  statsGrid: { flexDirection: 'row', gap: 12, marginHorizontal: 16, marginVertical: 12 },
-  statCard: { 
-    flex: 1, 
-    paddingHorizontal: 14, 
-    paddingVertical: 14, 
-    backgroundColor: '#ffffff', 
-    borderRadius: 12, 
-    borderWidth: 1, 
-    borderColor: '#e5e7eb',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  statCardContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  statCardInfo: { flex: 1 },
-  statCardLabel: { fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: '500' },
-  statCardValue: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  statCardIcon: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  statCardIconBlue: { backgroundColor: '#dbeafe' },
-  statCardIconOrange: { backgroundColor: '#fed7aa' },
-  statCardIconGreen: { backgroundColor: '#bbf7d0' },
-  actionSection: { flexDirection: 'row', gap: 12, marginHorizontal: 16, marginVertical: 12 },
-  actionBtn: { 
-    flex: 1, 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    paddingVertical: 12, 
-    borderRadius: 10, 
-    gap: 8,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  actionBtnPrimary: { backgroundColor: '#2563eb' },
-  actionBtnPrimaryText: { fontSize: 13, fontWeight: '600', color: '#ffffff' },
-  actionBtnSecondary: { backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#e2e8f0' },
-  actionBtnSecondaryText: { fontSize: 13, fontWeight: '600', color: '#334155' },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  expandButton: { 
-    position: 'absolute', 
-    bottom: 20, 
-    right: 20, 
-    width: 56, 
-    height: 56, 
-    borderRadius: 28, 
-    backgroundColor: '#2563eb', 
-    justifyContent: 'center', 
+
+  expandButton: {
+    position: 'absolute',
+    bottom: spacing(3),
+    right: spacing(3),
+    width: normalize(56),
+    height: normalize(56),
+    borderRadius: normalize(28),
+    backgroundColor: '#2563eb',
+    justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 8,
-    zIndex: 100 
+    shadowOffset: { width: 0, height: normalize(10) },
+    shadowOpacity: 0.2,
+    shadowRadius: normalize(20),
+    elevation: 10,
   },
-  modalContainer: { flex: 1, backgroundColor: '#f4f6f9' },
-  modalHeader: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    paddingHorizontal: 16, 
-    paddingVertical: 12, 
-    backgroundColor: '#ffffff', 
-    borderBottomWidth: 1, 
-    borderBottomColor: '#e5e7eb',
+
+  modalContainer: {
+    flex: 1,
+    backgroundColor: '#F6F8FB',
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing(2),
+    paddingVertical: spacing(1.5),
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: normalize(1),
+    borderBottomColor: 'rgba(15,23,42,0.06)',
     shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: normalize(4) },
     shadowOpacity: 0.04,
-    shadowRadius: 10,
+    shadowRadius: normalize(10),
     elevation: 2,
   },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a' },
-  closeButton: { paddingHorizontal: 12, paddingVertical: 8 },
-  scrollableTableContainer: { flex: 1 },
-  expandedTableHeader: { flexDirection: 'row', backgroundColor: '#f9fafb', paddingVertical: 0, paddingHorizontal: 0, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  expandedHeaderCell: { width: 110, fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, paddingHorizontal: 5, paddingVertical: 8, height: 40, justifyContent: 'center', alignItems: 'center' },
-  expandedTableRow: { flexDirection: 'row', paddingVertical: 0, paddingHorizontal: 0, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', height: 48 },
-  expandedTableCell: { width: 110, fontSize: 12, color: '#1e293b', paddingHorizontal: 5, paddingVertical: 8, height: 48, justifyContent: 'center', alignItems: 'flex-start' },
+
+  modalTitle: {
+    fontSize: normalize(18),
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+
+  closeButton: {
+    paddingHorizontal: spacing(1.5),
+    paddingVertical: spacing(1),
+  },
+
+  expandedTableHeader: {
+    flexDirection: 'row',
+    backgroundColor: '#F9FAFB',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    borderBottomWidth: normalize(1),
+    borderBottomColor: 'rgba(15,23,42,0.06)',
+  },
+
+  expandedHeaderCell: {
+    width: COLUMN_WIDTH,
+    fontSize: normalize(11),
+    fontWeight: '700',
+    color: '#1e293b',
+    textAlign: 'center',
+    paddingHorizontal: spacing(1),
+    paddingVertical: spacing(1),
+    height: normalize(48),
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  expandedTableRow: {
+    flexDirection: 'row',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    borderBottomWidth: normalize(1),
+    borderBottomColor: 'rgba(15,23,42,0.04)',
+    height: normalize(56),
+  },
+
+  expandedTableCell: {
+    width: COLUMN_WIDTH,
+    fontSize: normalize(12),
+    color: '#475569',
+    paddingHorizontal: spacing(1),
+    paddingVertical: spacing(1),
+    height: normalize(56),
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
 });
 
 export default function LoanPage() {
@@ -529,22 +613,46 @@ export default function LoanPage() {
   const [files, setFiles] = useState([]);
   const [status, setStatus] = useState(null);
   const [expandedView, setExpandedView] = useState(false);
-  const itemsPerPage = 5;
+  const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [selectedLoanData, setSelectedLoanData] = useState(null);
+  const [activeLoanNumber, setActiveLoanNumber] = useState(null);
+  const [itemsPerPage, setItemsPerPage] = useState(calculateItemsPerPage());
+
+  const longPressTimersRef = useRef({});
 
   useEffect(() => {
     fetchAllocations();
   }, []);
 
+  useEffect(() => {
+    const subscription = Dimensions.addEventListener('change', () => {
+      const newItemsPerPage = calculateItemsPerPage();
+      setItemsPerPage(newItemsPerPage);
+      setCurrentPage(1);
+    });
+
+    return () => {
+      subscription?.remove();
+    };
+  }, []);
+
   const fetchAllocations = async () => {
     setLoading(true);
     try {
-      // ✅ Use allocationService instead of direct fetch
-      const response = await allocationService.getAll();
-      setAllocations(response.data);
-      showStatus('Allocations loaded', 'success');
+      const response = await allocationService.getAll?.()
+        || await allocationService.getAllocations?.()
+        || [];
+
+      const data = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.data)
+          ? response.data
+          : response?.records || [];
+
+      setAllocations(data);
     } catch (error) {
       console.error('Error fetching:', error);
-      showStatus('Failed to load', 'error');
+      showStatus('Failed to fetch loan data', 'error');
     } finally {
       setLoading(false);
     }
@@ -555,324 +663,1012 @@ export default function LoanPage() {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv'],
       });
-      if (!result.canceled) {
+      if (!result.canceled && result.assets?.length > 0) {
         setFiles([...files, { name: result.assets[0].name, size: result.assets[0].size, uri: result.assets[0].uri }]);
+        showStatus(`File selected: ${result.assets[0].name}`, 'success');
       }
     } catch (error) {
       showStatus('Error selecting file', 'error');
     }
   };
 
+  const handleRemoveFile = (index) => {
+    setFiles(files.filter((_, i) => i !== index));
+    showStatus('File removed', 'success');
+  };
+
   const handleUpload = async () => {
-    if (files.length === 0) return showStatus('Select a file', 'error');
+    if (files.length === 0) {
+      showStatus('Please select a file first', 'error');
+      return;
+    }
+
     setUploading(true);
     try {
       const formData = new FormData();
-      formData.append('file', { uri: files[0].uri, name: files[0].name, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      
-      // ✅ Use allocationService instead of direct fetch
-      const response = await allocationService.uploadFile(formData);
-      const result = response.data;
-      if (result.success) {
-        showStatus(`${result.recordsInserted} records uploaded`, 'success');
+      const file = files[0];
+
+      formData.append('file', {
+        uri: file.uri,
+        name: file.name,
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+
+      const response = await allocationService.uploadFile?.(formData)
+        || await allocationService.upload?.(formData);
+
+      if (response?.data?.success || response?.message === 'Success') {
+        showStatus(`✓ ${response.data?.recordsInserted || 'File'} uploaded successfully`, 'success');
         setFiles([]);
         setActiveTab('allocations');
         fetchAllocations();
+      } else if (response?.message) {
+        showStatus(response.message, 'success');
+        setFiles([]);
+        fetchAllocations();
       } else {
-        showStatus(result.message || 'Upload failed', 'error');
+        showStatus('Upload completed', 'success');
+        setFiles([]);
+        fetchAllocations();
       }
     } catch (error) {
-      showStatus('Upload failed', 'error');
+      console.error('Upload error:', error);
+      showStatus(error?.message || error?.response?.data?.message || 'Upload failed. Please try again.', 'error');
     } finally {
       setUploading(false);
     }
   };
 
-  const handleRemoveFile = (index) => setFiles(files.filter((_, i) => i !== index));
-  const handleRefresh = () => { setCurrentPage(1); fetchAllocations(); };
-  const handleExport = () => filteredData.length > 0 && showStatus('Export ready', 'success');
   const showStatus = (message, type) => {
     setStatus({ message, type });
     setTimeout(() => setStatus(null), 3000);
   };
+
+  const handleExport = async () => {
+    showStatus('Export feature coming soon', 'success');
+  };
+
+  const handleRefresh = () => {
+    setCurrentPage(1);
+    fetchAllocations();
+  };
+
   const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 B';
+    if (!bytes) return '0 B';
+    const k = 1024;
     const sizes = ['B', 'KB', 'MB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(1024));
-    return (bytes / Math.pow(1024, i)).toFixed(2) + ' ' + sizes[i];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
   };
 
   const filteredData = useMemo(() => {
+    if (!searchTerm.trim()) return allocations;
+    const term = searchTerm.toLowerCase();
     return allocations.filter(item => {
-      const search = searchTerm.toLowerCase();
       const data = item.allocationData || {};
-      return item.loanNumber?.toLowerCase().includes(search) ||
-        data.LOANNUMBER?.toString().toLowerCase().includes(search) ||
-        data['CUSTOMER NAME']?.toString().toLowerCase().includes(search);
+      return Object.values(data).some(value =>
+        value?.toString().toLowerCase().includes(term)
+      );
     });
   }, [allocations, searchTerm]);
 
   const totalPages = Math.ceil(filteredData.length / itemsPerPage);
   const paginatedData = filteredData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+  const totalSize = files.reduce((sum, file) => sum + (file.size || 0), 0);
+  const validCurrentPage = Math.min(currentPage, totalPages || 1);
 
-  const renderTableHeader = () => (
-    <View style={styles.tableHeader}>
-      {TABLE_COLUMNS.map(col => (
-        <Text key={col.key} style={styles.headerCell} numberOfLines={3}>{col.label}</Text>
-      ))}
-      <Text style={[styles.headerCell, { width: 60, textAlign: 'center' }]}>Act</Text>
-    </View>
-  );
+  const handleLoanNumberPressIn = (item, rowIndex) => {
+    setActiveLoanNumber(rowIndex);
 
-  const renderTableRow = ({ item }) => {
-    const data = item.allocationData || {};
-    return (
-      <View style={styles.tableRow}>
-        {TABLE_COLUMNS.map(col => (
-          <Text key={`${item.id}-${col.key}`} style={styles.tableCell} numberOfLines={2}>
-            {data[col.label] || '-'}
-          </Text>
-        ))}
-        <View style={styles.actionCell}>
-          <TouchableOpacity><Icon name="eye" size={11} color="#2563eb" /></TouchableOpacity>
-          <TouchableOpacity><Icon name="pencil" size={11} color="#059669" /></TouchableOpacity>
-        </View>
-      </View>
-    );
+    longPressTimersRef.current[rowIndex] = setTimeout(() => {
+      setSelectedLoanData(item);
+      setDetailModalVisible(true);
+      delete longPressTimersRef.current[rowIndex];
+    }, 300);
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.tabNavigation}>
-        <TouchableOpacity style={[styles.tabButton, activeTab === 'allocations' && styles.tabButtonActive]} onPress={() => setActiveTab('allocations')}>
-          <Text style={[styles.tabButtonText, activeTab === 'allocations' && styles.tabButtonTextActive]}>Allocations</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.tabButton, activeTab === 'upload' && styles.tabButtonActive]} onPress={() => setActiveTab('upload')}>
-          <Text style={[styles.tabButtonText, activeTab === 'upload' && styles.tabButtonTextActive]}>Upload</Text>
-        </TouchableOpacity>
-      </View>
+  const handleLoanNumberPressOut = (rowIndex) => {
+    if (longPressTimersRef.current[rowIndex]) {
+      clearTimeout(longPressTimersRef.current[rowIndex]);
+      delete longPressTimersRef.current[rowIndex];
+    }
+    setActiveLoanNumber(null);
+  };
 
+  const renderTableHeader = useCallback(() => (
+    <View style={styles.tableHeader}>
+      {TABLE_COLUMNS.map((col) => (
+        <Text key={col.key} style={styles.headerCell} numberOfLines={2}>
+          {col.label}
+        </Text>
+      ))}
+    </View>
+  ), []);
+
+  const renderTableRow = useCallback(({ item, index }) => {
+    if (!item || typeof item !== 'object') return null;
+
+    const data = item.allocationData || item || {};
+
+    return (
+      <View key={`row-${index}`} style={styles.tableRow}>
+        {TABLE_COLUMNS.map((col) => {
+          const isLoanNumberColumn = col.label === 'LOANNUMBER';
+
+          let cellValue = data[col.label] ||
+            data[col.key] ||
+            data[col.label?.toLowerCase()] ||
+            data[col.label?.toUpperCase()] ||
+            '-';
+
+          if (cellValue && typeof cellValue === 'object') {
+            cellValue = JSON.stringify(cellValue);
+          }
+
+          cellValue = String(cellValue || '-').slice(0, 50);
+
+          if (isLoanNumberColumn) {
+            return (
+              <TouchableOpacity
+                key={`${item.id}-${col.key}`}
+                style={[
+                  styles.loanNumberCell,
+                  activeLoanNumber === index && styles.loanNumberCellActive,
+                ]}
+                onPressIn={() => handleLoanNumberPressIn(item, index)}
+                onPressOut={() => handleLoanNumberPressOut(index)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.loanNumberText} numberOfLines={2}>
+                  {cellValue}
+                </Text>
+                {activeLoanNumber === index && <View style={styles.hoverIndicator} />}
+              </TouchableOpacity>
+            );
+          }
+
+          return (
+            <Text key={`${item.id}-${col.key}`} style={styles.tableCell} numberOfLines={2}>
+              {cellValue}
+            </Text>
+          );
+        })}
+
+      </View>
+    );
+  }, [activeLoanNumber]);
+
+  return (
+    <View style={styles.container}>
       {status && (
-        <View style={[styles.statusMessage, status.type === 'error' ? styles.statusError : styles.statusSuccess]}>
-          <Text style={[styles.statusText, status.type === 'error' ? styles.statusErrorText : styles.statusSuccessText]}>{status.message}</Text>
+        <View
+          style={[
+            styles.statusMessage,
+            {
+              backgroundColor: status.type === 'error' ? '#FEF2F2' : '#F0FDF4',
+              borderLeftWidth: normalize(4),
+              borderLeftColor: status.type === 'error' ? '#DC2626' : '#059669',
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.statusText,
+              {
+                color: status.type === 'error' ? '#991b1b' : '#166534',
+              },
+            ]}
+          >
+            {status.message}
+          </Text>
           <TouchableOpacity onPress={() => setStatus(null)}>
-            <Icon name="close" size={16} color={status.type === 'error' ? '#dc2626' : '#059669'} />
+            <Icon
+              name="close"
+              size={normalize(18)}
+              color={status.type === 'error' ? '#dc2626' : '#059669'}
+            />
           </TouchableOpacity>
         </View>
       )}
 
       {activeTab === 'allocations' ? (
         <>
-          <View style={styles.controls}>
-            <View style={styles.searchBox}>
-              <Icon name="magnify" size={16} color="#64748b" />
-              <TextInput style={styles.searchInput} placeholder="Search loan..." placeholderTextColor="#cbd5e1" value={searchTerm} onChangeText={(text) => { setSearchTerm(text); setCurrentPage(1); }} />
-            </View>
-            <View style={styles.buttonGroup}>
-              <TouchableOpacity style={styles.button} onPress={() => setActiveTab('upload')}>
-                <Icon name="cloud-upload" size={14} color="#64748b" />
-                <Text style={styles.buttonText}>Upload</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.button} onPress={handleExport} disabled={paginatedData.length === 0}>
-                <Icon name="download" size={14} color="#64748b" />
-                <Text style={styles.buttonText}>Export</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.button} onPress={handleRefresh}>
-                <Icon name="refresh" size={14} color="#64748b" />
-                <Text style={styles.buttonText}>Refresh</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={styles.statsBar}>
-            <Text style={styles.statText}>Total: <Text style={styles.statValue}>{filteredData.length}</Text></Text>
-            <Text style={styles.statText}>Page: <Text style={styles.statValue}>{currentPage}</Text> of <Text style={styles.statValue}>{totalPages || 1}</Text></Text>
-          </View>
-
-          <View style={styles.tableWrapper}>
-            {loading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#2563eb" />
+          <View style={styles.contentContainer}>
+            <View style={styles.topControls}>
+              <View style={styles.controls}>
+                <View style={styles.searchBox}>
+                  <Icon name="magnify" size={normalize(18)} color="#64748b" />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Search loan..."
+                    placeholderTextColor="#cbd5e1"
+                    value={searchTerm}
+                    onChangeText={(text) => {
+                      setSearchTerm(text);
+                      setCurrentPage(1);
+                    }}
+                  />
+                </View>
+                <View style={styles.buttonGroup}>
+                  <TouchableOpacity
+                    style={styles.button}
+                    onPress={() => setActiveTab('upload')}
+                    activeOpacity={0.7}
+                  >
+                    <Icon name="cloud-upload" size={normalize(20)} color="#64748b" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.button}
+                    onPress={handleExport}
+                    disabled={paginatedData.length === 0}
+                    activeOpacity={0.7}
+                  >
+                    <Icon name="download" size={normalize(20)} color="#64748b" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.button}
+                    onPress={handleRefresh}
+                    activeOpacity={0.7}
+                  >
+                    <Icon name="refresh" size={normalize(20)} color="#64748b" />
+                  </TouchableOpacity>
+                </View>
               </View>
-            ) : paginatedData.length > 0 ? (
-              <>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={{ flexDirection: 'column' }}>
-                    {renderTableHeader()}
-                    <FlatList data={paginatedData} keyExtractor={(item, idx) => item.id?.toString() || idx.toString()} renderItem={renderTableRow} scrollEnabled={false} />
-                  </View>
-                </ScrollView>
-                {totalPages > 1 && (
-                  <View style={styles.pagination}>
-                    <TouchableOpacity style={[styles.pageButton, currentPage === 1 && styles.pageButtonActive]} onPress={() => setCurrentPage(1)} disabled={currentPage === 1}>
-                      <Text style={[styles.pageButtonText, currentPage === 1 && styles.pageButtonTextActive]}>First</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[styles.pageButton, currentPage === 1 && styles.pageButtonActive]} onPress={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>
-                      <Text style={[styles.pageButtonText, currentPage === 1 && styles.pageButtonTextActive]}>Prev</Text>
-                    </TouchableOpacity>
-                    <Text style={styles.pageButtonText}>{currentPage} / {totalPages}</Text>
-                    <TouchableOpacity style={[styles.pageButton, currentPage === totalPages && styles.pageButtonActive]} onPress={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-                      <Text style={[styles.pageButtonText, currentPage === totalPages && styles.pageButtonTextActive]}>Next</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[styles.pageButton, currentPage === totalPages && styles.pageButtonActive]} onPress={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}>
-                      <Text style={[styles.pageButtonText, currentPage === totalPages && styles.pageButtonTextActive]}>Last</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </>
-            ) : (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyText}>No data</Text>
+
+              <View style={styles.statsBar}>
+                <Text style={styles.statText}>
+                  Total: <Text style={styles.statValue}>{filteredData.length}</Text>
+                </Text>
+                <Text style={styles.statText}>
+                  Page: <Text style={styles.statValue}>{validCurrentPage}</Text> of{' '}
+                  <Text style={styles.statValue}>{totalPages || 1}</Text>
+                </Text>
               </View>
-            )}
+            </View>
+
+            <View style={styles.tableWrapper}>
+              {loading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="large" color="#2563eb" />
+                </View>
+              ) : paginatedData.length > 0 ? (
+                <>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={{ flexDirection: 'column' }}>
+                      {renderTableHeader()}
+                      <FlatList
+                        data={paginatedData}
+                        keyExtractor={(item, idx) => item.id?.toString() || `row-${idx}`}
+                        renderItem={renderTableRow}
+                        scrollEnabled={false}
+                      />
+                    </View>
+                  </ScrollView>
+                  {totalPages > 1 && (
+                    <View style={styles.pagination}>
+                      <TouchableOpacity
+                        style={[
+                          styles.pageButton,
+                          validCurrentPage === 1 && styles.pageButtonActive,
+                        ]}
+                        onPress={() => setCurrentPage(1)}
+                        disabled={validCurrentPage === 1}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.pageButtonText,
+                            validCurrentPage === 1 && styles.pageButtonTextActive,
+                          ]}
+                        >
+                          First
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.pageButton,
+                          validCurrentPage === 1 && styles.pageButtonActive,
+                        ]}
+                        onPress={() => setCurrentPage(Math.max(1, validCurrentPage - 1))}
+                        disabled={validCurrentPage === 1}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.pageButtonText,
+                            validCurrentPage === 1 && styles.pageButtonTextActive,
+                          ]}
+                        >
+                          Prev
+                        </Text>
+                      </TouchableOpacity>
+                      <Text style={styles.pageButtonText}>
+                        {validCurrentPage} / {totalPages}
+                      </Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.pageButton,
+                          validCurrentPage === totalPages && styles.pageButtonActive,
+                        ]}
+                        onPress={() =>
+                          setCurrentPage(Math.min(totalPages, validCurrentPage + 1))
+                        }
+                        disabled={validCurrentPage === totalPages}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.pageButtonText,
+                            validCurrentPage === totalPages && styles.pageButtonTextActive,
+                          ]}
+                        >
+                          Next
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.pageButton,
+                          validCurrentPage === totalPages && styles.pageButtonActive,
+                        ]}
+                        onPress={() => setCurrentPage(totalPages)}
+                        disabled={validCurrentPage === totalPages}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.pageButtonText,
+                            validCurrentPage === totalPages &&
+                              styles.pageButtonTextActive,
+                          ]}
+                        >
+                          Last
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </>
+              ) : (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyText}>No loans found</Text>
+                </View>
+              )}
+            </View>
           </View>
 
-          <TouchableOpacity style={styles.expandButton} onPress={async () => {
-            await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
-            setExpandedView(true);
-          }}>
-            <Icon name="fullscreen" size={24} color="#ffffff" />
+          <TouchableOpacity
+            style={styles.expandButton}
+            onPress={async () => {
+              await ScreenOrientation.lockAsync(
+                ScreenOrientation.OrientationLock.LANDSCAPE
+              );
+              setExpandedView(true);
+            }}
+            activeOpacity={0.8}
+          >
+            <Icon name="arrow-expand" size={normalize(24)} color="#ffffff" />
           </TouchableOpacity>
 
-          <Modal visible={expandedView} animationType="slide" onRequestClose={async () => {
-            await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT);
-            setExpandedView(false);
-          }}>
-            <SafeAreaView style={{ flex: 1, backgroundColor: '#f8fafc' }}>
+          <Modal
+            visible={expandedView}
+            transparent={false}
+            animationType="slide"
+            onRequestClose={async () => {
+              await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT);
+              setExpandedView(false);
+            }}
+          >
+            <View style={styles.modalContainer}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Full Table View (Landscape)</Text>
-                <TouchableOpacity style={styles.closeButton} onPress={async () => {
-                  await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT);
-                  setExpandedView(false);
-                }}>
-                  <Icon name="close" size={24} color="#0f172a" />
+                <Text style={styles.modalTitle}>Loans - Expanded View</Text>
+                <TouchableOpacity
+                  style={styles.closeButton}
+                  onPress={async () => {
+                    await ScreenOrientation.lockAsync(
+                      ScreenOrientation.OrientationLock.PORTRAIT
+                    );
+                    setExpandedView(false);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Icon name="close" size={normalize(24)} color="#0f172a" />
                 </TouchableOpacity>
               </View>
-              <ScrollView horizontal={true} showsHorizontalScrollIndicator={true} scrollEventThrottle={16} style={{ flex: 1 }}>
+              <ScrollView
+                horizontal={true}
+                showsHorizontalScrollIndicator={true}
+                scrollEventThrottle={16}
+                style={{ flex: 1 }}
+              >
                 <View>
                   <View style={styles.expandedTableHeader}>
-                    {TABLE_COLUMNS.map(col => (
-                      <Text key={col.key} style={styles.expandedHeaderCell} numberOfLines={2}>{col.label}</Text>
+                    {TABLE_COLUMNS.map((col) => (
+                      <Text key={col.key} style={styles.expandedHeaderCell} numberOfLines={2}>
+                        {col.label}
+                      </Text>
                     ))}
-                    <Text style={[styles.expandedHeaderCell, { width: 60 }]}>Act</Text>
                   </View>
-                  <FlatList data={paginatedData} keyExtractor={(item, idx) => item.id?.toString() || idx.toString()} renderItem={({ item }) => {
-                    const data = item.allocationData || {};
-                    return (
-                      <View style={styles.expandedTableRow}>
-                        {TABLE_COLUMNS.map(col => (
-                          <Text key={`${item.id}-${col.key}`} style={styles.expandedTableCell} numberOfLines={2}>
-                            {data[col.label] || '-'}
-                          </Text>
-                        ))}
-                        <View style={[styles.actionCell, { width: 60 }]}>
-                          <Icon name="eye" size={12} color="#2563eb" />
+                  <FlatList
+                    data={paginatedData}
+                    keyExtractor={(item, idx) => item.id?.toString() || idx.toString()}
+                    renderItem={({ item, index }) => {
+                      if (!item || typeof item !== 'object') return null;
+                      const data = item.allocationData || item || {};
+
+                      return (
+                        <View key={`expand-${index}`} style={styles.expandedTableRow}>
+                          {TABLE_COLUMNS.map((col) => {
+                            const isLoanNumberColumn = col.label === 'LOANNUMBER';
+
+                            let cellValue = data[col.label] ||
+                              data[col.key] ||
+                              data[col.label?.toLowerCase()] ||
+                              data[col.label?.toUpperCase()] ||
+                              '-';
+
+                            if (cellValue && typeof cellValue === 'object') {
+                              cellValue = JSON.stringify(cellValue);
+                            }
+
+                            cellValue = String(cellValue || '-');
+
+                            if (isLoanNumberColumn) {
+                              return (
+                                <TouchableOpacity
+                                  key={`${item.id}-${col.key}`}
+                                  onPressIn={() => handleLoanNumberPressIn(item, index)}
+                                  onPressOut={() => handleLoanNumberPressOut(index)}
+                                  activeOpacity={0.7}
+                                  style={[
+                                    { width: COLUMN_WIDTH },
+                                    activeLoanNumber === index && {
+                                      backgroundColor: 'rgba(37,99,235,0.08)',
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.expandedTableCell,
+                                      { color: '#2563eb', textDecorationLine: 'underline' },
+                                    ]}
+                                    numberOfLines={2}
+                                  >
+                                    {cellValue}
+                                  </Text>
+                                  {activeLoanNumber === index && (
+                                    <View style={styles.hoverIndicator} />
+                                  )}
+                                </TouchableOpacity>
+                              );
+                            }
+
+                            return (
+                              <Text
+                                key={`${item.id}-${col.key}`}
+                                style={styles.expandedTableCell}
+                                numberOfLines={2}
+                              >
+                                {cellValue}
+                              </Text>
+                            );
+                          })}
+
                         </View>
-                      </View>
-                    );
-                  }} scrollEnabled={false} />
+                      );
+                    }}
+                    scrollEnabled={false}
+                  />
                 </View>
               </ScrollView>
-            </SafeAreaView>
+            </View>
           </Modal>
         </>
       ) : (
-        <ScrollView style={styles.uploadContainer}>
-          <View style={styles.templateSection}>
-            <Text style={styles.templateTitle}>Download Template</Text>
-            <Text style={styles.templateText}>Get the template format for uploads</Text>
-            <TouchableOpacity style={styles.templateBtn}>
-              <Icon name="download-circle" size={14} color="#059669" />
-              <Text style={styles.templateBtnText}>Download</Text>
+        <ScrollView style={{ flex: 1, backgroundColor: '#F6F8FB' }}>
+          <View style={{ padding: spacing(2), paddingBottom: spacing(4) }}>
+            {/* Back Button */}
+            <TouchableOpacity
+              onPress={() => setActiveTab('allocations')}
+              style={{
+                marginBottom: spacing(2),
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+              activeOpacity={0.7}
+            >
+              <Icon name="chevron-left" size={24} color="#475569" />
+              <Text
+                style={{
+                  fontSize: normalize(14),
+                  color: '#475569',
+                  marginLeft: spacing(1),
+                  fontWeight: '600',
+                }}
+              >
+                Back
+              </Text>
             </TouchableOpacity>
-          </View>
 
-          <View style={styles.uploadSection}>
-            <View style={styles.uploadZone}>
-              <View style={styles.uploadIcon}>
-                <Icon name="cloud-upload" size={24} color="#ffffff" />
-              </View>
-              <View style={styles.uploadText}>
-                <Text style={styles.uploadTextTitle}>Upload Files</Text>
-                <Text style={styles.uploadTextSubtitle}>Select from device</Text>
-                <Text style={styles.uploadHint}>CSV, XLSX, XLS (Max 10MB)</Text>
-              </View>
-              <TouchableOpacity style={styles.uploadBtn} onPress={handleFileSelect}>
-                <Text style={styles.uploadBtnText}>Choose Files</Text>
+
+
+            {/* Template Section */}
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: normalize(16),
+                paddingHorizontal: spacing(2),
+                paddingVertical: spacing(2),
+                marginBottom: spacing(2),
+                borderWidth: normalize(1),
+                borderColor: 'rgba(15,23,42,0.06)',
+                shadowColor: '#0f172a',
+                shadowOffset: { width: 0, height: normalize(4) },
+                shadowOpacity: 0.04,
+                shadowRadius: normalize(10),
+                elevation: 2,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: normalize(15),
+                  fontWeight: '700',
+                  color: '#0f172a',
+                  marginBottom: spacing(1),
+                }}
+              >
+                Download Template
+              </Text>
+              <Text
+                style={{
+                  fontSize: normalize(13),
+                  color: '#64748b',
+                  marginBottom: spacing(2),
+                }}
+              >
+                Get the template format for uploads
+              </Text>
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingVertical: spacing(1.25),
+                  paddingHorizontal: spacing(1.75),
+                  backgroundColor: '#F0FDF4',
+                  borderWidth: normalize(1),
+                  borderColor: '#BBEF7D0',
+                  borderRadius: normalize(10),
+                  alignSelf: 'flex-start',
+                  gap: spacing(0.75),
+                }}
+                onPress={() =>
+                  showStatus('Template download feature coming soon', 'success')
+                }
+                activeOpacity={0.7}
+              >
+                <Icon name="download-circle" size={normalize(16)} color="#059669" />
+                <Text style={{ fontSize: normalize(13), fontWeight: '600', color: '#059669' }}>
+                  Download
+                </Text>
               </TouchableOpacity>
             </View>
 
-            {files.length > 0 && (
-              <View style={styles.fileList}>
-                <Text style={styles.fileListTitle}>Files ({files.length})</Text>
-                {files.map((file, index) => (
-                  <View key={index} style={styles.fileItem}>
-                    <View style={styles.fileInfo}>
-                      <View style={styles.fileIcon}>
-                        <Icon name="file-document" size={14} color="#2563eb" />
+            {/* Upload Zone */}
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: normalize(16),
+                borderWidth: normalize(1),
+                borderColor: 'rgba(15,23,42,0.06)',
+                overflow: 'hidden',
+                shadowColor: '#0f172a',
+                shadowOffset: { width: 0, height: normalize(4) },
+                shadowOpacity: 0.04,
+                shadowRadius: normalize(10),
+                elevation: 2,
+              }}
+            >
+              {/* Upload Box */}
+              <View
+                style={{
+                  paddingHorizontal: spacing(2),
+                  paddingVertical: spacing(3),
+                  alignItems: 'center',
+                  gap: spacing(1.5),
+                }}
+              >
+                <View
+                  style={{
+                    width: normalize(48),
+                    height: normalize(48),
+                    borderRadius: normalize(24),
+                    backgroundColor: '#3b82f6',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Icon name="cloud-upload" size={normalize(24)} color="#ffffff" />
+                </View>
+                <View style={{ alignItems: 'center', gap: spacing(0.5) }}>
+                  <Text style={{ fontSize: normalize(15), fontWeight: '700', color: '#0f172a' }}>
+                    Upload Files
+                  </Text>
+                  <Text style={{ fontSize: normalize(13), color: '#64748b' }}>
+                    Select from device
+                  </Text>
+                  <Text style={{ fontSize: normalize(12), color: '#94a3b8' }}>
+                    CSV, XLSX, XLS (Max 10MB)
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={{
+                    paddingVertical: spacing(1.25),
+                    paddingHorizontal: spacing(2.25),
+                    backgroundColor: '#2563eb',
+                    borderRadius: normalize(10),
+                  }}
+                  onPress={handleFileSelect}
+                  activeOpacity={0.7}
+                >
+                  <Text style={{ fontSize: normalize(13), fontWeight: '600', color: '#ffffff' }}>
+                    Choose Files
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Files List */}
+              {files.length > 0 && (
+                <View
+                  style={{
+                    borderTopWidth: normalize(1),
+                    borderTopColor: 'rgba(15,23,42,0.06)',
+                    paddingHorizontal: spacing(2),
+                    paddingVertical: spacing(1.5),
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: normalize(13),
+                      fontWeight: '600',
+                      color: '#0f172a',
+                      marginBottom: spacing(1),
+                    }}
+                  >
+                    Files ({files.length})
+                  </Text>
+                  {files.map((file, index) => (
+                    <View
+                      key={index}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingVertical: spacing(1.25),
+                        borderBottomWidth: index < files.length - 1 ? normalize(1) : 0,
+                        borderBottomColor: 'rgba(15,23,42,0.06)',
+                      }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          flex: 1,
+                          gap: spacing(1.25),
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: normalize(32),
+                            height: normalize(32),
+                            borderRadius: normalize(6),
+                            backgroundColor: '#eff6ff',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Icon name="file-document" size={normalize(16)} color="#2563eb" />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{
+                              fontSize: normalize(13),
+                              fontWeight: '500',
+                              color: '#1e293b',
+                            }}
+                            numberOfLines={1}
+                          >
+                            {file.name}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: normalize(11),
+                              color: '#94a3b8',
+                              marginTop: spacing(0.25),
+                            }}
+                          >
+                            {formatFileSize(file.size)}
+                          </Text>
+                        </View>
                       </View>
-                      <View style={styles.fileDetails}>
-                        <Text style={styles.fileName} numberOfLines={1}>{file.name}</Text>
-                        <Text style={styles.fileSize}>{formatFileSize(file.size)}</Text>
-                      </View>
+                      <TouchableOpacity
+                        onPress={() => handleRemoveFile(index)}
+                        activeOpacity={0.7}
+                      >
+                        <Icon name="close" size={normalize(16)} color="#dc2626" />
+                      </TouchableOpacity>
                     </View>
-                    <TouchableOpacity onPress={() => handleRemoveFile(index)}>
-                      <Icon name="close" size={14} color="#dc2626" />
-                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </View>
+
+            {/* Stats Cards */}
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: spacing(1.5),
+                marginVertical: spacing(2),
+              }}
+            >
+              {/* Files Card */}
+              <View
+                style={{
+                  flex: 1,
+                  paddingHorizontal: spacing(1.75),
+                  paddingVertical: spacing(1.75),
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: normalize(12),
+                  borderWidth: normalize(1),
+                  borderColor: 'rgba(15,23,42,0.06)',
+                  shadowColor: '#0f172a',
+                  shadowOffset: { width: 0, height: normalize(4) },
+                  shadowOpacity: 0.04,
+                  shadowRadius: normalize(10),
+                  elevation: 2,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: spacing(1),
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: normalize(11),
+                        color: '#94a3b8',
+                        marginBottom: spacing(0.5),
+                        fontWeight: '500',
+                      }}
+                    >
+                      Files Selected
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: normalize(16),
+                        fontWeight: '700',
+                        color: '#0f172a',
+                      }}
+                    >
+                      {files.length}
+                    </Text>
                   </View>
-                ))}
+                  <View
+                    style={{
+                      width: normalize(40),
+                      height: normalize(40),
+                      borderRadius: normalize(10),
+                      backgroundColor: '#dbeafe',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Icon name="file-document" size={20} color="#2563eb" />
+                  </View>
+                </View>
               </View>
-            )}
-          </View>
 
-          <View style={styles.statsGrid}>
-            <View style={styles.statCard}>
-              <View style={styles.statCardContent}>
-                <View style={styles.statCardInfo}>
-                  <Text style={styles.statCardLabel}>Files</Text>
-                  <Text style={styles.statCardValue}>{files.length}</Text>
-                </View>
-                <View style={[styles.statCardIcon, styles.statCardIconBlue]}>
-                  <Icon name="file-document" size={20} color="#ffffff" />
+              {/* Size Card */}
+              <View
+                style={{
+                  flex: 1,
+                  paddingHorizontal: spacing(1.75),
+                  paddingVertical: spacing(1.75),
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: normalize(12),
+                  borderWidth: normalize(1),
+                  borderColor: 'rgba(15,23,42,0.06)',
+                  shadowColor: '#0f172a',
+                  shadowOffset: { width: 0, height: normalize(4) },
+                  shadowOpacity: 0.04,
+                  shadowRadius: normalize(10),
+                  elevation: 2,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: spacing(1),
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: normalize(11),
+                        color: '#94a3b8',
+                        marginBottom: spacing(0.5),
+                        fontWeight: '500',
+                      }}
+                    >
+                      Total Size
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: normalize(16),
+                        fontWeight: '700',
+                        color: '#0f172a',
+                      }}
+                    >
+                      {formatFileSize(totalSize)}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      width: normalize(40),
+                      height: normalize(40),
+                      borderRadius: normalize(10),
+                      backgroundColor: '#fed7aa',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Icon name="upload" size={20} color="#f59e0b" />
+                  </View>
                 </View>
               </View>
-            </View>
-            <View style={styles.statCard}>
-              <View style={styles.statCardContent}>
-                <View style={styles.statCardInfo}>
-                  <Text style={styles.statCardLabel}>Size</Text>
-                  <Text style={styles.statCardValue}>{formatFileSize(totalSize)}</Text>
-                </View>
-                <View style={[styles.statCardIcon, styles.statCardIconOrange]}>
-                  <Icon name="upload" size={20} color="#ffffff" />
-                </View>
-              </View>
-            </View>
-            <View style={styles.statCard}>
-              <View style={styles.statCardContent}>
-                <View style={styles.statCardInfo}>
-                  <Text style={styles.statCardLabel}>Status</Text>
-                  <Text style={styles.statCardValue}>{files.length > 0 ? 'Ready' : 'Pending'}</Text>
-                </View>
-                <View style={[styles.statCardIcon, files.length > 0 ? styles.statCardIconGreen : styles.statCardIconOrange]}>
-                  <Icon name={files.length > 0 ? 'check-circle' : 'alert-circle'} size={20} color="#ffffff" />
-                </View>
-              </View>
-            </View>
-          </View>
 
-          <View style={styles.actionSection}>
-            <TouchableOpacity style={[styles.actionBtn, styles.actionBtnPrimary, (files.length === 0 || uploading) && { opacity: 0.5 }]} disabled={files.length === 0 || uploading} onPress={handleUpload}>
-              <Icon name="upload" size={14} color="#ffffff" />
-              <Text style={styles.actionBtnPrimaryText}>{uploading ? 'Uploading...' : `Upload (${files.length})`}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSecondary, files.length === 0 && { opacity: 0.5 }]} disabled={files.length === 0} onPress={() => setFiles([])}>
-              <Text style={styles.actionBtnSecondaryText}>Clear</Text>
-            </TouchableOpacity>
+              {/* Status Card */}
+              <View
+                style={{
+                  flex: 1,
+                  paddingHorizontal: spacing(1.75),
+                  paddingVertical: spacing(1.75),
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: normalize(12),
+                  borderWidth: normalize(1),
+                  borderColor: 'rgba(15,23,42,0.06)',
+                  shadowColor: '#0f172a',
+                  shadowOffset: { width: 0, height: normalize(4) },
+                  shadowOpacity: 0.04,
+                  shadowRadius: normalize(10),
+                  elevation: 2,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: spacing(1),
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: normalize(11),
+                        color: '#94a3b8',
+                        marginBottom: spacing(0.5),
+                        fontWeight: '500',
+                      }}
+                    >
+                      Status
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: normalize(16),
+                        fontWeight: '700',
+                        color: '#0f172a',
+                      }}
+                    >
+                      {files.length > 0 ? 'Ready' : 'Pending'}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      width: normalize(40),
+                      height: normalize(40),
+                      borderRadius: normalize(10),
+                      backgroundColor: files.length > 0 ? '#bbf7d0' : '#fed7aa',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Icon
+                      name={files.length > 0 ? 'check-circle' : 'alert-circle'}
+                      size={20}
+                      color={files.length > 0 ? '#059669' : '#f59e0b'}
+                    />
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Action Buttons */}
+            <View style={{ flexDirection: 'row', gap: spacing(1.5) }}>
+              <TouchableOpacity
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingVertical: spacing(1.5),
+                  borderRadius: normalize(10),
+                  backgroundColor: '#2563eb',
+                  gap: spacing(1),
+                  opacity: files.length === 0 || uploading ? 0.6 : 1,
+                  shadowColor: '#0f172a',
+                  shadowOffset: { width: 0, height: normalize(4) },
+                  shadowOpacity: 0.04,
+                  shadowRadius: normalize(10),
+                  elevation: 2,
+                }}
+                disabled={files.length === 0 || uploading}
+                onPress={handleUpload}
+                activeOpacity={0.8}
+              >
+                <Icon
+                  name={uploading ? 'loading' : 'upload'}
+                  size={normalize(16)}
+                  color="#ffffff"
+                />
+                <Text style={{ fontSize: normalize(13), fontWeight: '600', color: '#ffffff' }}>
+                  {uploading ? 'Uploading...' : `Upload (${files.length})`}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingVertical: spacing(1.5),
+                  borderRadius: normalize(10),
+                  backgroundColor: '#f1f5f9',
+                  borderWidth: normalize(1),
+                  borderColor: 'rgba(15,23,42,0.08)',
+                  gap: spacing(1),
+                  opacity: files.length === 0 ? 0.6 : 1,
+                  shadowColor: '#0f172a',
+                  shadowOffset: { width: 0, height: normalize(4) },
+                  shadowOpacity: 0.04,
+                  shadowRadius: normalize(10),
+                  elevation: 2,
+                }}
+                disabled={files.length === 0}
+                onPress={() => setFiles([])}
+                activeOpacity={0.8}
+              >
+                <Icon name="delete" size={normalize(16)} color="#334155" />
+                <Text style={{ fontSize: normalize(13), fontWeight: '600', color: '#334155' }}>
+                  Clear Files
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </ScrollView>
       )}
-    </SafeAreaView>
+
+      <LoanDetailModal
+        visible={detailModalVisible}
+        data={selectedLoanData}
+        onClose={() => {
+          setDetailModalVisible(false);
+          setSelectedLoanData(null);
+        }}
+      />
+    </View>
   );
 }

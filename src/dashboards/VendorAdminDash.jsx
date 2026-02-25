@@ -4,6 +4,15 @@ import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { vendorService } from '../context/Api';
 
 // ─────────────────────────────────────────────────────────────────────────────
+// NORMALIZE FUNCTION - MUST BE FIRST (used by all other constants)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const { width } = Dimensions.get('screen');
+const guidelineBaseWidth = 375;
+const scale = (size) => (width / guidelineBaseWidth) * size;
+const normalize = (size) => Math.round(scale(size));
+
+// ─────────────────────────────────────────────────────────────────────────────
 // RESPONSIVE SCALING SYSTEM (Base: 375px)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -17,15 +26,6 @@ const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
  * Reference device: iPhone 12 Pro (375px)
  * Supports: 320px (iPhone SE) → 414px+ (iPhone 13 Pro Max, Android)
  */
-const normalize = (size) => {
-  const scaleWidthFactor = screenWidth / DESIGN_WIDTH;
-  const scaleHeightFactor = screenHeight / DESIGN_HEIGHT;
-  
-  // Use average of width and height scaling for balanced responsiveness
-  const scale = (scaleWidthFactor + scaleHeightFactor) / 2;
-  
-  return Math.round(size * scale);
-};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RESPONSIVE SPACING SYSTEM
@@ -68,33 +68,33 @@ const colors = {
   background: '#f8f9fb',
   surface: '#ffffff',
   surfaceAlt: '#fafbfc',
-  
+
   // Text
   textPrimary: '#0f172a',      // Slate-900
   textSecondary: '#64748b',    // Slate-500
   textTertiary: '#94a3b8',     // Slate-400
   textInverse: '#ffffff',
-  
+
   // Borders & Dividers
   borderLight: '#e2e8f0',       // Slate-200
   borderMedium: '#cbd5e1',      // Slate-300
-  
+
   // Semantic Colors
   primary: '#2563eb',           // Blue-600
   primaryLight: '#eff6ff',      // Blue-50
-  
+
   success: '#10b981',           // Emerald-500
   successLight: '#ecfdf5',      // Emerald-50
-  
+
   warning: '#f97316',           // Orange-500
   warningLight: '#fff7ed',      // Orange-50
-  
+
   info: '#2563eb',              // Blue-600
   infoLight: '#eff6ff',         // Blue-50
-  
+
   accent: '#a855f7',            // Purple-500
   accentLight: '#faf5ff',       // Purple-50
-  
+
   error: '#ef4444',             // Red-500
   errorLight: '#fef2f2',        // Red-50
 };
@@ -170,45 +170,25 @@ const touchTargets = {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: colors.background,
   },
 
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 40,
+    paddingHorizontal: normalize(16),
+    paddingTop: normalize(16),
+    paddingBottom: normalize(32),
   },
 
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: colors.background,
   },
 
   loadingText: {
-    marginTop: 16,
-    fontSize: 14,
-    color: '#64748b',
-    fontWeight: '500',
-  },
-
-  /* ---------------- HEADER ---------------- */
-
-  header: {
-    marginBottom: 28,
-  },
-
-  headerTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#0f172a',
-    letterSpacing: -0.5,
-  },
-
-  headerSubtitle: {
-    marginTop: 6,
-    fontSize: 15,
+    marginTop: normalize(12),
+    fontSize: normalize(14),
     color: '#64748b',
     fontWeight: '500',
   },
@@ -216,152 +196,143 @@ const styles = StyleSheet.create({
   /* ---------------- ERROR ---------------- */
 
   errorBox: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 20,
-    borderLeftWidth: 4,
-    borderLeftColor: '#dc2626',
-
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.lg,
+    padding: baseSpacing.md,
+    marginBottom: baseSpacing.lg,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.error,
+    ...shadows.level1,
   },
 
   errorText: {
-    color: '#dc2626',
-    fontSize: 14,
+    color: colors.error,
+    fontSize: fontSize.base,
     fontWeight: '500',
-    marginBottom: 12,
+    marginBottom: baseSpacing.sm,
   },
 
   retryBtn: {
-    backgroundColor: '#2563eb',
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 10,
+    backgroundcolor: colors.primary,
+    paddingVertical: normalize(10),
+    paddingHorizontal: normalize(18),
+    borderRadius: normalize(8),
     alignSelf: 'flex-start',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   retryText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    color: '#ffffff',
+    fontSize: normalize(14),
+    fontWeight: '600',
   },
 
   /* ---------------- STATS GRID ---------------- */
 
-statsContainer: {
-    marginBottom: 40,
-    gap: 12,
+  statsContainer: {
+    marginBottom: normalize(24),
+    gap: normalize(12),
   },
+
   statsRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: normalize(12),
   },
+
   statCardWrapper: {
     flex: 1,
-    minHeight: 120,
   },
+
   statCard: {
-    flex: 1,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: baseSpacing.lg,
+    minHeight: normalize(110),
     justifyContent: 'space-between',
+    ...shadows.level2,
   },
+
   statCardTop: {
-    marginBottom: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
   },
+
   statLabel: {
-    fontSize: 11,
+    fontSize: fontSize.sm,
     fontWeight: '600',
-    color: '#64748b',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 8,
+    color: colors.textSecondary,
+    marginBottom: baseSpacing.xs,
   },
+
   statValue: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#0f172a',
+    fontSize: fontSize['4xl'],
+    fontWeight: '800',
+    color: colors.textPrimary,
   },
-  statIconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    alignSelf: 'flex-end',
-  },
+
+
   /* ---------------- SECTION ---------------- */
 
   section: {
-    marginBottom: 40,
+    marginBottom: normalize(24),
   },
 
   sectionTitle: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: normalize(18),
+    fontWeight: '700',
     color: '#0f172a',
   },
 
   sectionSubtitle: {
-    fontSize: 14,
+    fontSize: normalize(14),
     color: '#64748b',
-    marginTop: 4,
-    marginBottom: 20,
+    marginTop: normalize(4),
+    marginBottom: normalize(16),
     fontWeight: '500',
   },
 
   /* ---------------- TABLE CARD ---------------- */
 
   tableCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
     overflow: 'hidden',
-
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    ...shadows.level1,
   },
 
   tableHeader: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#f8fafc',
+    paddingHorizontal: normalize(16),
+    paddingVertical: normalize(12),
+    backgroundColor: colors.surfaceAlt,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
   },
 
   tableHeaderCell: {
-    fontSize: 12,
+    fontSize: normalize(12),
     fontWeight: '700',
     color: '#94a3b8',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
 
   tableRow: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingVertical: 18,
+    paddingHorizontal: normalize(16),
+    paddingVertical: normalize(14),
     alignItems: 'center',
     backgroundColor: '#ffffff',
   },
 
   tableRowBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: 'rgba(15,23,42,0.05)',
   },
 
   tableCell: {
-    fontSize: 15,
+    fontSize: normalize(14),
     color: '#0f172a',
     fontWeight: '600',
   },
@@ -369,40 +340,41 @@ statsContainer: {
   viewBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#eff6ff',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: baseSpacing.sm,
+    paddingVertical: baseSpacing.xs,
+    borderRadius: borderRadius.md,
   },
 
   viewBtnText: {
-    fontSize: 13,
-    color: '#2563eb',
-    fontWeight: '700',
-    marginLeft: 6,
+    fontSize: normalize(13),
+    color: colors.primary,
+    fontWeight: '600',
+    marginLeft: normalize(6),
   },
 
   /* ---------------- EMPTY ---------------- */
 
   emptyCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 20,
-    paddingVertical: 60,
+    borderRadius: normalize(12),
+    paddingVertical: normalize(48),
     alignItems: 'center',
 
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.03,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 8,
     elevation: 3,
   },
 
   emptyText: {
-    fontSize: 15,
+    fontSize: normalize(14),
     color: '#94a3b8',
-    fontWeight: '600',
+    fontWeight: '500',
   },
 });
+
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
@@ -456,15 +428,19 @@ export default function VendorAdminDash() {
   };
 
   const StatCard = ({ label, value, icon, color }) => (
-    <View style={[styles.statCard, { backgroundColor: color + '15' }]}>
+    <View style={[
+      styles.statCard,
+      {
+        backgroundColor: colors.surface,
+        borderLeftWidth: normalize(2),
+        borderLeftColor: color
+      }
+    ]}>
       <View style={styles.statCardTop}>
         <View>
           <Text style={styles.statLabel}>{label}</Text>
           <Text style={styles.statValue}>{value}</Text>
         </View>
-      </View>
-      <View style={[styles.statIconBox, { backgroundColor: color }]}>
-        <Icon name={icon} size={normalize(28)} color={colors.textInverse} />
       </View>
     </View>
   );
@@ -481,7 +457,6 @@ export default function VendorAdminDash() {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       <View style={styles.content}>
-
 
         {/* Error Message */}
         {error && (
@@ -501,7 +476,7 @@ export default function VendorAdminDash() {
                 label="Visits Pending Today"
                 value={stats?.visitsPendingToday || 0}
                 icon="clock-outline"
-                color={colors.warning}
+                color="#cbd5e1"
               />
             </View>
             <View style={styles.statCardWrapper}>
@@ -509,7 +484,7 @@ export default function VendorAdminDash() {
                 label="Collections Today"
                 value={`₹${stats?.collectionsToday || 0}`}
                 icon="account-multiple"
-                color={colors.success}
+                color="#cbd5e1"
               />
             </View>
           </View>
@@ -519,7 +494,7 @@ export default function VendorAdminDash() {
                 label="Visits Completed Today"
                 value={stats?.visitsCompletedToday || 0}
                 icon="check-circle"
-                color={colors.primary}
+                color="#cbd5e1"
               />
             </View>
             <View style={styles.statCardWrapper}>
@@ -527,7 +502,7 @@ export default function VendorAdminDash() {
                 label="Total Active Cases"
                 value={stats?.totalActiveCases || 0}
                 icon="briefcase"
-                color={colors.accent}
+                color="#cbd5e1"
               />
             </View>
           </View>
@@ -535,8 +510,6 @@ export default function VendorAdminDash() {
 
         {/* Field Officers Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Field Officers</Text>
-          <Text style={styles.sectionSubtitle}>Officer performance and pending overview</Text>
 
           {officers.length > 0 ? (
             <View style={styles.tableCard}>
@@ -565,7 +538,10 @@ export default function VendorAdminDash() {
                     <Text style={[styles.tableCell, { flex: 1, textAlign: 'center' }]}>
                       {item.pendingCount || item.pending || 0}
                     </Text>
-                    <TouchableOpacity style={[styles.tableCell, { flex: 1, alignItems: 'flex-end' }]}>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      style={[styles.tableCell, { flex: 1, alignItems: 'flex-end' }]}
+                    >
                       <View style={styles.viewBtn}>
                         <Icon name="eye" size={normalize(14)} color={colors.primary} />
                         <Text style={styles.viewBtnText}>View</Text>

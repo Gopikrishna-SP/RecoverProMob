@@ -12,9 +12,16 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  Dimensions
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
+
+
+const { width } = Dimensions.get('screen');
+const guidelineBaseWidth = 375;
+const scale = (size) => (width / guidelineBaseWidth) * size;
+const normalize = (size) => Math.round(scale(size));
 
 export default function SuperAdminDash() {
   const { apiClient } = useAuth();
@@ -420,48 +427,48 @@ export default function SuperAdminDash() {
   );
 }
 
+
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#eef2f7',
+    backgroundColor: '#f1f5f9',
   },
 
   scrollView: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 20,
+    paddingHorizontal: normalize(20),
+    paddingTop: normalize(24),
   },
 
   /* ================= STATS ================= */
 
   statsGrid: {
-    marginBottom: 20,
+    marginBottom: normalize(28),
   },
 
   statsRowColumn: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
+    gap: normalize(16),
+    marginBottom: normalize(16),
   },
 
   statsRowRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: normalize(16),
   },
 
   statCard: {
     flex: 1,
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    paddingVertical: 18,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderRadius: normalize(20),
+    paddingVertical: normalize(22),
+    paddingHorizontal: normalize(18),
+
     shadowColor: '#000',
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+    shadowOpacity: 0.06,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 14,
+    elevation: 4,
   },
 
   statCardContentRow: {
@@ -470,26 +477,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
+  statInfo: {
+    flex: 1,
+  },
+
   statLabel: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: normalize(11),
+    fontWeight: '700',
     color: '#64748b',
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 6,
+    letterSpacing: 1,
+    marginBottom: normalize(6),
   },
 
   statValue: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#059669', // green primary
+    fontSize: normalize(28),
+    fontWeight: '800',
+    color: '#0f172a',
   },
 
   statIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#059669',
+    width: normalize(44),
+    height: normalize(44),
+    borderRadius: normalize(14),
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -499,25 +509,29 @@ const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 4,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderRadius: normalize(18),
+    padding: normalize(6),
+    marginBottom: normalize(28),
+
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
+    elevation: 2,
   },
 
   tabBtn: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: normalize(12),
+    borderRadius: normalize(14),
   },
 
   tabBtnActive: {
-    backgroundColor: '#2563eb', // blue accent
+    backgroundColor: '#2563eb',
   },
 
   tabBtnText: {
-    fontSize: 13,
+    fontSize: normalize(14),
     fontWeight: '600',
     textAlign: 'center',
     color: '#64748b',
@@ -529,48 +543,53 @@ const styles = StyleSheet.create({
   },
 
   tabContent: {
-    marginBottom: 30,
+    marginBottom: normalize(40),
   },
 
-  /* ================= CARDS ================= */
+  /* ================= GENERIC CARD ================= */
 
   card: {
     backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 18,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderRadius: normalize(22),
+    padding: normalize(22),
+    marginBottom: normalize(18),
+
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 14,
+    elevation: 3,
   },
 
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: normalize(16),
   },
 
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: normalize(16),
+    fontWeight: '800',
     color: '#0f172a',
   },
 
   listLabel: {
-    fontSize: 13,
+    fontSize: normalize(14),
+    fontWeight: '500',
     color: '#475569',
-    marginBottom: 10,
+    marginBottom: normalize(10),
   },
 
   badgeGreen: {
     backgroundColor: '#059669',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: normalize(12),
+    paddingVertical: normalize(6),
+    borderRadius: normalize(10),
   },
 
   badgeText: {
-    fontSize: 11,
+    fontSize: normalize(12),
     fontWeight: '700',
     color: '#ffffff',
   },
@@ -579,165 +598,186 @@ const styles = StyleSheet.create({
 
   entityCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: normalize(20),
+    padding: normalize(18),
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    marginBottom: normalize(16),
+
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowOffset: { width: 0, height: 5 },
+    shadowRadius: 10,
+    elevation: 2,
   },
 
   entityIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: normalize(48),
+    height: normalize(48),
+    borderRadius: normalize(14),
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   entityInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: normalize(14),
   },
 
   entityTitle: {
-    fontSize: 14,
+    fontSize: normalize(15),
     fontWeight: '700',
     color: '#0f172a',
   },
 
   entitySubtitle: {
-    fontSize: 12,
+    fontSize: normalize(13),
     color: '#64748b',
-    marginTop: 3,
+    marginTop: normalize(4),
   },
 
   /* ================= BROADCAST ================= */
 
   broadcastHeader: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 18,
+    gap: normalize(14),
+    marginBottom: normalize(20),
     alignItems: 'center',
   },
 
   broadcastIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: normalize(48),
+    height: normalize(48),
+    borderRadius: normalize(14),
     backgroundColor: '#059669',
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   broadcastTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: normalize(16),
+    fontWeight: '800',
     color: '#0f172a',
   },
 
   broadcastSubtitle: {
-    fontSize: 12,
+    fontSize: normalize(13),
     color: '#64748b',
-    marginTop: 3,
+    marginTop: normalize(4),
   },
 
   fieldLabel: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: normalize(11),
+    fontWeight: '700',
     color: '#94a3b8',
-    marginBottom: 6,
-    marginTop: 14,
+    marginBottom: normalize(8),
+    marginTop: normalize(16),
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 1,
   },
 
   input: {
     borderWidth: 1,
-    borderColor: '#dbe2ea',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
+    borderColor: '#e2e8f0',
+    borderRadius: normalize(16),
+    paddingHorizontal: normalize(16),
+    paddingVertical: normalize(14),
+    fontSize: normalize(15),
     color: '#0f172a',
     backgroundColor: '#ffffff',
   },
 
   textArea: {
-    minHeight: 100,
+    minHeight: normalize(120),
     textAlignVertical: 'top',
   },
 
   sendBtn: {
     backgroundColor: '#059669',
-    borderRadius: 12,
-    paddingVertical: 14,
+    borderRadius: normalize(18),
+    paddingVertical: normalize(16),
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 6,
-    marginTop: 18,
+    gap: normalize(8),
+    marginTop: normalize(22),
+
+    shadowColor: '#059669',
+    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 14,
+    elevation: 4,
   },
 
   sendBtnText: {
     color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 14,
+    fontWeight: '800',
+    fontSize: normalize(15),
   },
 
   /* ================= MODAL ================= */
 
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: 'rgba(15,23,42,0.5)',
     justifyContent: 'flex-end',
+  },
+
+  modalBackdrop: {
+    flex: 1,
   },
 
   modalContent: {
     backgroundColor: '#ffffff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: normalize(28),
+    borderTopRightRadius: normalize(28),
+    maxHeight: '92%',
   },
 
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingHorizontal: normalize(22),
+    paddingVertical: normalize(18),
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
   },
 
   modalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: normalize(18),
+    fontWeight: '800',
     color: '#0f172a',
   },
 
   modalFormScroll: {
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingHorizontal: normalize(22),
+    paddingVertical: normalize(18),
   },
 
   modalFooter: {
-    paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingHorizontal: normalize(22),
+    paddingVertical: normalize(20),
     borderTopWidth: 1,
     borderTopColor: '#e2e8f0',
   },
 
   submitBtn: {
     backgroundColor: '#059669',
-    borderRadius: 14,
-    paddingVertical: 16,
+    borderRadius: normalize(20),
+    paddingVertical: normalize(18),
     alignItems: 'center',
+
+    shadowColor: '#059669',
+    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 14,
+    elevation: 4,
   },
 
   submitBtnText: {
     color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 15,
+    fontWeight: '800',
+    fontSize: normalize(16),
   },
 });

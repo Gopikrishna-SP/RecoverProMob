@@ -1,5 +1,6 @@
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { View, ActivityIndicator } from 'react-native';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import DashboardLayout from './src/layouts/DashboardLayout';
@@ -9,12 +10,29 @@ import SigninPage from './src/screens/SigninPage';
 
 const Stack = createNativeStackNavigator();
 
+/**
+ * 🔄 Loading Screen Component
+ * Shows while app initializes and checks auth state
+ */
+function SplashScreen() {
+  return (
+    <View style={{
+      flex: 1,
+      backgroundColor: '#F6F8FB',
+      justifyContent: 'center',
+      alignItems: 'center',
+    }}>
+      <ActivityIndicator size="large" color="#2563eb" />
+    </View>
+  );
+}
+
 function RootNavigator() {
   const { isAuthenticated, loading } = useAuth();
 
-  // Show nothing while loading auth state
+  // ✅ Show loading screen while auth state is being checked
   if (loading) {
-    return null;
+    return <SplashScreen />;
   }
 
   return (
