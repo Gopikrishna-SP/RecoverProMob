@@ -28,7 +28,7 @@ const normalize = (size) => Math.round(scale(size));
 // ==========================
 const colors = {
   // Primary Colors
-  primary: '#2563eb',
+  primary: '#0AA550',
   primaryLight: '#eff6ff',
 
   // Status Colors
@@ -189,17 +189,7 @@ export default function CaseDetailModal({
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity
-            onPress={onClose}
-            style={styles.backButton}
-            activeOpacity={0.7}
-          >
-            <Icon
-              name="chevron-left"
-              size={normalize(28)}
-              color={colors.textPrimary}
-            />
-          </TouchableOpacity>
+
           <Text style={styles.headerTitle}>Case Details</Text>
           <View style={{ width: normalize(40) }} />
         </View>
@@ -477,7 +467,7 @@ function Divider() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+
   },
 
   // --------------------------
@@ -490,9 +480,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
-    ...shadows.level1,
   },
 
   backButton: {
@@ -508,7 +495,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.textPrimary,
     flex: 1,
-    textAlign: 'center',
+    textAlign: 'start',
   },
 
   // --------------------------

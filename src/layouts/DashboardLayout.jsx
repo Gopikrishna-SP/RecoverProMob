@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, Platform, Dimensions } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, Platform, Dimensions, StatusBar } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
@@ -13,7 +13,6 @@ import VisitPage from '../screens/VisitPage';
 import UploadAllocation from '../screens/UploadAllocation';
 import DashboardRouter from '../dashboards/DashboardRouter';
 import { Image } from 'react-native';
-import { StatusBar } from 'react-native';
 
 
 export default function DashboardLayout({ navigation }) {
@@ -92,8 +91,12 @@ export default function DashboardLayout({ navigation }) {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={['left', 'right']}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor="#ffffff"
+          translucent={false}
+        />
         <View style={styles.loadingContainer}>
           <Text>Loading...</Text>
         </View>
@@ -102,9 +105,16 @@ export default function DashboardLayout({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'top', 'bottom']}>
+      {/* StatusBar Configuration - ensures proper Android rendering */}
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="#ffffff"
+        translucent={false}
+      />
+
       {/* Top Bar with Logo, Alerts, and Profile */}
-      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 8) }]}>
+      <View style={styles.topBar}>
         <Image
           source={require('../../assets/images/logo.png')}
           style={styles.logo}
@@ -152,6 +162,7 @@ export const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8fafc', // softer neutral background
+    marginTop: -8
   },
 
   /* Top Bar */
@@ -160,7 +171,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: normalize(16),
-    paddingBottom: normalize(10),
+    paddingVertical: normalize(10),
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0', // subtle divider
@@ -231,18 +242,18 @@ export const styles = StyleSheet.create({
     elevation: 4,
   },
 
-cardTitle: {
-  fontSize: normalize(14),
-  fontWeight: '500',
-  color: '#64748b',
-},
+  cardTitle: {
+    fontSize: normalize(14),
+    fontWeight: '500',
+    color: '#64748b',
+  },
 
-cardValue: {
-  fontSize: normalize(24),
-  fontWeight: '700',
-  color: '#0f172a',
-  marginTop: normalize(6),
-},
+  cardValue: {
+    fontSize: normalize(24),
+    fontWeight: '700',
+    color: '#0f172a',
+    marginTop: normalize(6),
+  },
 
   /* Button */
   button: {

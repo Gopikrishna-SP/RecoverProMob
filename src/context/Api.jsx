@@ -363,12 +363,13 @@ export const caseAssignService = {
 
   /**
    * POST /api/manager/assign
-   * Assign case to a field officer
-   * @param {number} userId
+   * Assign multiple cases to a field officer
+   * @param {number} userId - The field officer user ID
+   * @param {number[]} allocationIds - Array of allocation IDs to assign
    * @returns {Promise<{success, message}>}
    */
-  assignCase: (userId) =>
-    apiClient.post('/manager/assign', null, { params: { userId } }),
+  assignCase: (userId, allocationIds) =>
+    apiClient.post('/manager/assign', allocationIds, { params: { userId } }),
 };
 
 export default {

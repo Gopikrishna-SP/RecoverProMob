@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,8 +18,6 @@ import {
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 
-
-
 export default function SigninPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,39 +25,81 @@ export default function SigninPage() {
   const [loading, setLoading] = useState(false);
   const [cachedEmail, setCachedEmail] = useState('');
   const [error, setError] = useState(null);
+  const [loginAttempts, setLoginAttempts] = useState(0);
+  const [isLocked, setIsLocked] = useState(false);
+  const [lockoutTime, setLockoutTime] = useState(0);
   const { login } = useAuth();
 
+  const MAX_LOGIN_ATTEMPTS = 5;
+  const LOCKOUT_DURATION = 15 * 60 * 1000;
+
   useEffect(() => {
-    // Load cached email if available
     loadCachedEmail();
+    checkLockoutStatus();
   }, []);
+
+  useEffect(() => {
+    let interval;
+    if (isLocked && lockoutTime > 0) {
+      interval = setInterval(() => {
+        setLockoutTime((prev) => {
+          if (prev <= 1000) {
+            setIsLocked(false);
+            setLoginAttempts(0);
+            setError(null);
+            return 0;
+          }
+          return prev - 1000;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isLocked, lockoutTime]);
+
+  const checkLockoutStatus = async () => {
+    try {
+      const lockData = await AsyncStorage.getItem('loginLockout');
+      if (lockData) {
+        const { timestamp, attempts } = JSON.parse(lockData);
+        const elapsed = Date.now() - timestamp;
+        if (elapsed < LOCKOUT_DURATION) {
+          setIsLocked(true);
+          setLoginAttempts(attempts);
+          setLockoutTime(LOCKOUT_DURATION - elapsed);
+          setError(`Too many attempts. Try again in ${Math.ceil((LOCKOUT_DURATION - elapsed) / 1000)}s`);
+          return;
+        }
+        await AsyncStorage.removeItem('loginLockout');
+      }
+    } catch (err) {
+      console.error('Lockout check error:', err);
+    }
+  };
 
   const loadCachedEmail = async () => {
     try {
       const cached = await AsyncStorage.getItem('userEmail');
-      if (cached) {
+      if (cached && typeof cached === 'string' && cached.length > 0) {
         setCachedEmail(cached);
-        setEmail(cached); // Pre-fill email
+        setEmail(cached);
       }
     } catch (err) {
-      console.error('Error loading cached email:', err);
+      console.error('Cache load error:', err);
     }
   };
 
   const validateInputs = () => {
-    // Email validation
     if (!email || !email.trim()) {
       setError('Email is required');
       return false;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      setError('Please enter a valid email address');
+    if (!emailRegex.test(email.trim())) {
+      setError('Invalid email format');
       return false;
     }
 
-    // Password validation
     if (!password) {
       setError('Password is required');
       return false;
@@ -72,47 +113,52 @@ export default function SigninPage() {
     return true;
   };
 
+  const handleLoginFailure = async () => {
+    const newAttempts = loginAttempts + 1;
+    setLoginAttempts(newAttempts);
+
+    if (newAttempts >= MAX_LOGIN_ATTEMPTS) {
+      setIsLocked(true);
+      setLockoutTime(LOCKOUT_DURATION);
+      setError(`Account locked. Try again in 15 minutes.`);
+      
+      await AsyncStorage.setItem(
+        'loginLockout',
+        JSON.stringify({
+          timestamp: Date.now(),
+          attempts: newAttempts,
+        })
+      );
+    }
+  };
+
   const handleLogin = async () => {
     try {
+      if (isLocked) {
+        setError(`Account locked. Try again in ${Math.ceil(lockoutTime / 1000)}s`);
+        return;
+      }
+
       setError(null);
 
-      // Validate inputs
       if (!validateInputs()) {
         return;
       }
 
       setLoading(true);
 
-      console.log('🔐 Attempting login...');
+      const trimmedEmail = email.trim().toLowerCase();
+      const trimmedPassword = password.trim();
 
-      // API: POST /auth/signin (via AuthContext)
-      await login(email.trim(), password);
+      await login(trimmedEmail, trimmedPassword);
+      setLoginAttempts(0);
+      await AsyncStorage.removeItem('loginLockout');
 
-      // If we reach here, login was successful
-      // Navigation is handled automatically by RootNavigator
-      console.log('✅ Login successful, navigating to dashboard');
     } catch (err) {
-      console.error('❌ Login error:', err);
-
-      let errorMsg = 'Login failed';
-
-      // Handle different error types
-      if (err.response?.data?.message) {
-        errorMsg = err.response.data.message;
-      } else if (err.response?.status === 401) {
-        errorMsg = 'Invalid email or password';
-      } else if (err.response?.status === 403) {
-        errorMsg = 'Your account is not active or you lack permissions';
-      } else if (err.response?.status === 500) {
-        errorMsg = 'Server error. Please try again later';
-      } else if (!err.response) {
-        errorMsg = 'Network error. Check your connection and ensure backend is running at ' + 'https://spectacular-light-production-e117.up.railway.app';
-      } else if (err.message) {
-        errorMsg = err.message;
-      }
-
+      await handleLoginFailure();
+      const errorMsg = err.response?.data?.message || 'Login failed';
       setError(errorMsg);
-      Alert.alert('Login Failed', errorMsg, [{ text: 'OK', style: 'default' }]);
+      Alert.alert('Login Failed', errorMsg, [{ text: 'OK' }]);
     } finally {
       setLoading(false);
     }
@@ -121,25 +167,33 @@ export default function SigninPage() {
   const handleForgotPassword = () => {
     Alert.alert(
       'Password Reset',
-      'Please contact your administrator to reset your password',
-      [{ text: 'OK', style: 'default' }]
+      'Contact your administrator to reset your password',
+      [{ text: 'OK' }]
     );
   };
 
   const handleClearCache = async () => {
     try {
-      await AsyncStorage.removeItem('authToken');
+      await SecureStore.deleteItemAsync('authToken');
       await AsyncStorage.removeItem('userEmail');
+      await AsyncStorage.removeItem('loginLockout');
       setCachedEmail('');
       setEmail('');
       setPassword('');
       setError(null);
-      Alert.alert('Success', 'Cache cleared. Please sign in again.', [
-        { text: 'OK', style: 'default' },
-      ]);
+      setLoginAttempts(0);
+      setIsLocked(false);
+      Alert.alert('Success', 'Cache cleared. Please sign in.', [{ text: 'OK' }]);
     } catch (err) {
-      Alert.alert('Error', 'Failed to clear cache', [{ text: 'OK', style: 'default' }]);
+      Alert.alert('Error', 'Failed to clear cache', [{ text: 'OK' }]);
     }
+  };
+
+  const formatLockoutTime = (ms) => {
+    const seconds = Math.ceil(ms / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${minutes}:${secs.toString().padStart(2, '0')}`;
   };
 
   return (
@@ -158,30 +212,21 @@ export default function SigninPage() {
           </View>
         </View>
 
-        <View style={styles.card}>
+        <View style={styles.contentWrapper}>
           <Text style={styles.title}>Welcome Back</Text>
-          <Text style={styles.subtitle}>
-            Sign in to access your recovery workspace
-          </Text>
+          <Text style={styles.subtitle}>Sign in to access your workspace</Text>
 
-          {/* Error Message */}
           {error && (
-            <View style={styles.errorBox}>
-              <Icon name="alert-circle" size={16} color="#dc2626" />
+            <View style={[styles.errorBox, isLocked && styles.errorBoxWarning]}>
+              <Icon name="alert-circle" size={16} color={isLocked ? '#ff9800' : '#dc2626'} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           )}
 
-          {/* Email Input */}
           <View style={styles.formGroup}>
             <Text style={styles.label}>Work Email</Text>
             <View style={styles.inputContainer}>
-              <Icon
-                name="email-outline"
-                size={18}
-                color="#94a3b8"
-                style={styles.inputIcon}
-              />
+              <Icon name="email-outline" size={18} color="#94a3b8" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 placeholder="your@email.com"
@@ -190,7 +235,7 @@ export default function SigninPage() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
-                editable={!loading}
+                editable={!loading && !isLocked}
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
@@ -200,23 +245,17 @@ export default function SigninPage() {
             </View>
           </View>
 
-          {/* Password Input */}
           <View style={styles.formGroup}>
             <Text style={styles.label}>Password</Text>
             <View style={styles.inputContainer}>
-              <Icon
-                name="lock-outline"
-                size={18}
-                color="#94a3b8"
-                style={styles.inputIcon}
-              />
+              <Icon name="lock-outline" size={18} color="#94a3b8" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 placeholder="••••••••••••••••"
                 placeholderTextColor="#94a3b8"
                 selectionColor="#00A550"
                 secureTextEntry={!showPassword}
-                editable={!loading}
+                editable={!loading && !isLocked}
                 value={password}
                 onChangeText={(text) => {
                   setPassword(text);
@@ -226,32 +265,32 @@ export default function SigninPage() {
               <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
                 style={styles.eyeIcon}
-                disabled={loading}
+                disabled={loading || isLocked}
               >
-                <Icon
-                  name={showPassword ? 'eye' : 'eye-off'}
-                  size={18}
-                  color="#94a3b8"
-                />
+                <Icon name={showPassword ? 'eye' : 'eye-off'} size={18} color="#94a3b8" />
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Actions */}
+          {isLocked && (
+            <View style={styles.lockoutWarning}>
+              <Icon name="lock" size={16} color="#ff9800" />
+              <Text style={styles.lockoutText}>
+                Account locked: {formatLockoutTime(lockoutTime)}
+              </Text>
+            </View>
+          )}
+
           <View style={styles.actionsRow}>
-            <TouchableOpacity
-              onPress={handleForgotPassword}
-              disabled={loading}
-            >
+            <TouchableOpacity onPress={handleForgotPassword} disabled={loading || isLocked}>
               <Text style={styles.forgotPassword}>Forgot password?</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Sign In Button */}
           <TouchableOpacity
-            style={[styles.signInBtn, loading && styles.signInBtnDisabled]}
+            style={[styles.signInBtn, (loading || isLocked) && styles.signInBtnDisabled]}
             onPress={handleLogin}
-            disabled={loading}
+            disabled={loading || isLocked}
           >
             {loading ? (
               <ActivityIndicator color="#fff" />
@@ -259,119 +298,73 @@ export default function SigninPage() {
               <Text style={styles.signInBtnText}>Sign In</Text>
             )}
           </TouchableOpacity>
-          {/* Divider */}
+
           <View style={styles.dividerContainer}>
             <View style={styles.dividerLine} />
             <Text style={styles.dividerOr}>or</Text>
             <View style={styles.dividerLine} />
           </View>
 
-          <TouchableOpacity
-            style={styles.googleBtn}
-            activeOpacity={0.85}
-          >
+          <TouchableOpacity style={styles.googleBtn} disabled={loading || isLocked}>
             <Image
               source={require('../../assets/images/google-icon.png')}
               style={styles.googleIcon}
             />
             <Text style={styles.googleBtnText}>Sign in with Google</Text>
           </TouchableOpacity>
-
-
-
-
         </View>
       </ScrollView>
+
+      {cachedEmail && (
+        <TouchableOpacity style={styles.clearCacheBtn} onPress={handleClearCache}>
+          <Text style={styles.clearCacheBtnText}>Clear Cache</Text>
+        </TouchableOpacity>
+      )}
     </KeyboardAvoidingView>
   );
 }
 
-
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
 const BASE_WIDTH = 375;
 
-// Stable clamped scaling (prevents stretch on 414+)
-const scale = (size) => {
-  const scaled = (SCREEN_WIDTH / BASE_WIDTH) * size;
-  return Math.min(Math.max(scaled, size * 0.9), size * 1.15);
+const normalize = (value) => {
+  const ratio = SCREEN_WIDTH / BASE_WIDTH;
+  const scaled = value * ratio;
+  return Math.round(Math.max(value * 0.85, Math.min(scaled, value * 1.2)));
 };
 
-const normalize = (size) =>
-  Math.round(scale(size));
-
-const spacing = (multiplier) =>
-  normalize(8 * multiplier);
-
-// Responsive helpers
+const spacing = (multiplier = 1) => normalize(8 * multiplier);
 const isSmallDevice = SCREEN_WIDTH <= 360;
-const isLargeDevice = SCREEN_WIDTH >= 412;
+const isLargeDevice = SCREEN_WIDTH > 390;
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-
+  container: { flex: 1, backgroundColor: '#ffffff' },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'flex-start',
-    paddingHorizontal: spacing(2.5),
+    paddingHorizontal: spacing(isSmallDevice ? 2 : 2.5),
     paddingTop: spacing(isSmallDevice ? 3 : 4),
     paddingBottom: spacing(4),
   },
-
-  /* ---------------- LOGO ---------------- */
-
-  logoSection: {
-    alignItems: 'center',
-    marginBottom: spacing(3),
-  },
-
-  logoBox: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
+  contentWrapper: { flex: 1 },
+  logoSection: { alignItems: 'center', marginBottom: spacing(isSmallDevice ? 2.5 : 3) },
+  logoBox: { justifyContent: 'center', alignItems: 'center' },
   logoImage: {
-    width: normalize(120),
-    height: normalize(120),
+    width: normalize(isSmallDevice ? 100 : 120),
+    height: normalize(isSmallDevice ? 100 : 120),
     resizeMode: 'contain',
   },
-
-  /* ---------------- CARD ---------------- */
-
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: normalize(20),
-    paddingHorizontal: spacing(3),
-    paddingVertical: spacing(3.5),
-    borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.06)',
-
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: normalize(10) },
-    shadowOpacity: 0.08,
-    shadowRadius: normalize(20),
-    elevation: 6,
-  },
-
   title: {
-    fontSize: normalize(isLargeDevice ? 26 : 24),
+    fontSize: normalize(isSmallDevice ? 22 : isLargeDevice ? 26 : 24),
     fontWeight: '700',
     color: '#0f172a',
     marginBottom: spacing(1),
-    letterSpacing: 0.2,
   },
-
   subtitle: {
-    fontSize: normalize(14),
+    fontSize: normalize(isSmallDevice ? 13 : 14),
     color: '#64748b',
-    marginBottom: spacing(3),
+    marginBottom: spacing(isSmallDevice ? 2.5 : 3),
   },
-
-  /* ---------------- ERROR ---------------- */
-
   errorBox: {
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
@@ -382,30 +375,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-
+  errorBoxWarning: {
+    backgroundColor: '#FFF3E0',
+    borderColor: '#FFE0B2',
+  },
   errorText: {
     color: '#dc2626',
-    fontSize: normalize(13),
+    fontSize: normalize(12),
     flex: 1,
     fontWeight: '500',
-    marginLeft: spacing(1),
+    marginLeft: spacing(1.25),
   },
-
-  /* ---------------- FORM ---------------- */
-
-  formGroup: {
-    marginBottom: spacing(2.5),
-  },
-
+  formGroup: { marginBottom: spacing(2.5) },
   label: {
     fontSize: normalize(11),
     fontWeight: '700',
     color: '#64748b',
     marginBottom: spacing(1),
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
   },
-
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -414,129 +402,102 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
     borderRadius: normalize(14),
     paddingHorizontal: spacing(1.75),
-    minHeight: normalize(54),
+    minHeight: normalize(isSmallDevice ? 48 : 54),
   },
-
-  inputIcon: {
-    marginRight: spacing(1.25),
-  },
-
+  inputIcon: { marginRight: spacing(1.25) },
   input: {
     flex: 1,
     fontSize: normalize(16),
     color: '#334155',
-    paddingVertical: Platform.OS === 'ios'
-      ? spacing(1.5)
-      : spacing(1),
+    paddingVertical: spacing(1.5),
+    fontWeight: '500',
   },
-
   eyeIcon: {
     minWidth: normalize(44),
     minHeight: normalize(44),
     justifyContent: 'center',
     alignItems: 'center',
   },
-
-  /* ---------------- ACTIONS ---------------- */
-
+  lockoutWarning: {
+    backgroundColor: '#FFF3E0',
+    borderRadius: normalize(8),
+    padding: spacing(1.5),
+    marginBottom: spacing(2),
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  lockoutText: {
+    color: '#ff9800',
+    fontSize: normalize(13),
+    fontWeight: '600',
+    marginLeft: spacing(1),
+  },
   actionsRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     marginBottom: spacing(3),
   },
-
   forgotPassword: {
     fontSize: normalize(13),
     color: '#2563eb',
     fontWeight: '600',
   },
-
-  /* ---------------- PRIMARY BUTTON ---------------- */
-
   signInBtn: {
     backgroundColor: '#00A550',
     borderRadius: normalize(16),
-    minHeight: normalize(56),
+    minHeight: normalize(isSmallDevice ? 48 : 56),
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: spacing(2.5),
-
-    shadowColor: '#00A550',
-    shadowOffset: { width: 0, height: normalize(8) },
-    shadowOpacity: 0.25,
-    shadowRadius: normalize(18),
     elevation: 6,
   },
-
-  signInBtnDisabled: {
-    opacity: 0.6,
-  },
-
+  signInBtnDisabled: { opacity: 0.6 },
   signInBtnText: {
     color: '#fff',
     fontSize: normalize(16),
     fontWeight: '700',
-    letterSpacing: 0.3,
   },
-
-  /* ---------------- DIVIDER ---------------- */
-
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     marginVertical: spacing(2.5),
   },
-
-  dividerLine: {
-    flex: 1,
-    height: normalize(1),
-    backgroundColor: '#e5e7eb',
-  },
-
+  dividerLine: { flex: 1, height: 1, backgroundColor: '#e5e7eb' },
   dividerOr: {
     paddingHorizontal: spacing(1.5),
     fontSize: normalize(12),
     color: '#94a3b8',
-    fontWeight: '500',
   },
-
-  /* ---------------- GOOGLE BUTTON ---------------- */
-
   googleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: normalize(1),
+    borderWidth: 1,
     borderColor: '#e5e7eb',
     borderRadius: normalize(16),
-    minHeight: normalize(56),
+    minHeight: normalize(isSmallDevice ? 48 : 56),
     backgroundColor: '#ffffff',
   },
-
   googleIcon: {
     width: normalize(20),
     height: normalize(20),
     marginRight: spacing(1.25),
-    resizeMode: 'contain',
   },
-
   googleBtnText: {
     fontSize: normalize(15),
     fontWeight: '600',
     color: '#0f172a',
   },
-
-  /* ---------------- FOOTER ---------------- */
-
-  footer: {
-    textAlign: 'center',
-    fontSize: normalize(13),
-    color: '#94a3b8',
-    lineHeight: normalize(18),
+  clearCacheBtn: {
+    backgroundColor: '#f3f4f6',
+    padding: spacing(2),
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+    alignItems: 'center',
   },
-
-  footerLink: {
-    color: '#2563eb',
-    fontWeight: '600',
+  clearCacheBtnText: {
+    color: '#64748b',
+    fontSize: normalize(12),
+    fontWeight: '500',
   },
 });

@@ -12,8 +12,12 @@ import {
   TextInput,
   Animated,
 } from 'react-native';
+
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+
 import { useAuth } from '../context/AuthContext';
+
 import CaseDetailModal from '../screens/CaseDetailModal';
 import AddressListModal from '../screens/AddressListModal';
 import InAppMapModal from '../screens/InAppMapModal';
@@ -126,6 +130,9 @@ export default function FEDashboard() {
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [currentDate] = useState(new Date());
+  const [firstName, setFirstName] = useState('User');
+  const [lastName, setLastName] = useState('');
   const searchAnim = useRef(new Animated.Value(0)).current;
   const cardAnimationsRef = useRef({});
 
@@ -139,11 +146,25 @@ export default function FEDashboard() {
 
   useEffect(() => {
     fetchCases();
+    fetchUserProfile();
   }, [apiClient]);
 
   useEffect(() => {
     handleSearch(searchQuery);
   }, [searchQuery, cases]);
+
+  const fetchUserProfile = async () => {
+    try {
+      if (!apiClient) return;
+      const response = await apiClient.get('/profile');
+      setFirstName(response.data.firstName || 'User');
+      setLastName(response.data.lastName || '');
+    } catch (err) {
+      console.warn('Profile fetch error:', err.message);
+      setFirstName('User');
+      setLastName('');
+    }
+  };
 
   const fetchCases = async () => {
     try {
@@ -284,6 +305,48 @@ export default function FEDashboard() {
     });
   };
 
+  const getDateDay = () => currentDate.getDate();
+
+  const getDateMonthYear = () => {
+    const options = { month: 'short', year: 'numeric' };
+    const monthYear = currentDate.toLocaleDateString('en-IN', options);
+    const day = currentDate.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase();
+    return `${monthYear} · ${day}`;
+  };
+
+  const getTimeGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const WelcomeHeader = () => (
+    <LinearGradient
+      colors={['#00A550', '#009845']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
+      style={styles.headerSection}
+    >
+      <View><Text style={styles.welcomeLabel}>{getTimeGreeting()}</Text></View>
+      <View style={styles.greetingContainer}>
+        <Text style={styles.greetingText}>{firstName}</Text>
+        <Text style={styles.greetingSubtitle}>
+          Here's what's happening with your assignments
+        </Text>
+      </View>
+      <View style={styles.dateTimeContainer}>
+        <View style={styles.dateInfo}>
+          <Text style={styles.dateNumber}>{getDateDay()}</Text>
+          <Text style={styles.dateLabel}>{getDateMonthYear()}</Text>
+        </View>
+        <View style={styles.dateIconContainer}>
+          <Icon name="calendar-outline" size={normalize(24)} color="#ffffff" />
+        </View>
+      </View>
+    </LinearGradient>
+  );
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
@@ -302,6 +365,9 @@ export default function FEDashboard() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
+          {/* Header */}
+          <WelcomeHeader />
+
           {/* Search */}
           <View style={styles.searchSection}>
             <Animated.View
@@ -560,12 +626,87 @@ const styles = StyleSheet.create({
   },
 
   /* =========================
+     HEADER
+  ========================= */
+
+  headerSection: {
+    paddingHorizontal: normalize(20),
+    paddingTop: normalize(20),
+    paddingBottom: normalize(20),
+    marginHorizontal: normalize(16),
+    marginBottom: normalize(60),
+    borderRadius: normalize(14),
+    overflow: 'hidden',
+  },
+
+  welcomeLabel: {
+    fontSize: normalize(11),
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontWeight: '700',
+    marginBottom: normalize(8),
+    letterSpacing: 3,
+    textTransform: 'uppercase',
+  },
+
+  greetingContainer: {
+    marginBottom: normalize(12),
+  },
+
+  greetingText: {
+    fontSize: normalize(32),
+    fontWeight: '700',
+    color: '#ffffff',
+    letterSpacing: -0.3,
+  },
+
+  greetingSubtitle: {
+    fontSize: normalize(12),
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontWeight: '400',
+    marginTop: normalize(4),
+    letterSpacing: 0.3,
+  },
+
+  dateTimeContainer: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: normalize(12),
+    padding: normalize(12),
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+
+  dateInfo: {
+    flexDirection: 'column',
+  },
+
+  dateNumber: {
+    fontSize: normalize(22),
+    fontWeight: '700',
+    color: '#ffffff',
+    lineHeight: normalize(28),
+  },
+
+  dateLabel: {
+    fontSize: normalize(11),
+    color: 'rgba(255, 255, 255, 0.65)',
+    marginTop: normalize(2),
+    fontWeight: '400',
+  },
+
+  dateIconContainer: {
+    opacity: 0.8,
+  },
+
+  /* =========================
      SEARCH
   ========================= */
 
   searchSection: {
     paddingHorizontal: normalize(16),
-    marginBottom: normalize(12),
+    marginBottom: normalize(16),
   },
 
   searchInputWrapper: {

@@ -188,9 +188,6 @@ export default function AddressListModal({ visible, caseData, onClose, onSelectA
         {/* Info Card */}
         {caseData && (
           <View style={styles.infoCard}>
-            <View style={styles.infoIcon}>
-              <Icon name="document-text" size={normalize(16)} color={colors.primary} />
-            </View>
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>Loan Number</Text>
               <Text style={styles.infoValue}>{caseData.loanNumber || caseData.caseId}</Text>
@@ -257,7 +254,6 @@ export default function AddressListModal({ visible, caseData, onClose, onSelectA
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
 
   // --------------------------
@@ -269,10 +265,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
     gap: spacing.md,
-    ...shadows.level1,
   },
 
   backButton: {
@@ -313,9 +306,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: normalize(12),
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    ...shadows.level1,
   },
 
   infoIcon: {

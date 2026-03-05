@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import * as Location from 'expo-location';
 
 const { width } = Dimensions.get('window');
@@ -110,6 +110,7 @@ export default function InAppMapModal({ visible, address, caseData, onClose, onS
   const [locationLoading, setLocationLoading] = useState(false);
   const [error, setError] = useState(null);
   const [fullscreenMap, setFullscreenMap] = useState(false);
+  const [routeCoordinates, setRouteCoordinates] = useState([]);
 
   useEffect(() => {
     if (visible && address) {
@@ -117,6 +118,81 @@ export default function InAppMapModal({ visible, address, caseData, onClose, onS
       getCurrentLocation();
     }
   }, [visible, address]);
+
+  useEffect(() => {
+    // Fetch route when both current location and destination are available
+    if (gpsData && mapCoordinates) {
+      fetchRoute();
+    }
+  }, [gpsData, mapCoordinates]);
+
+  const fetchRoute = async () => {
+  try {
+    if (!gpsData || !mapCoordinates) return;
+
+    const origin = `${gpsData.longitude},${gpsData.latitude}`;
+    const destination = `${mapCoordinates.longitude},${mapCoordinates.latitude}`;
+
+    const url = `https://router.project-osrm.org/route/v1/driving/${origin};${destination}?overview=full&geometries=geojson`;
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (data.code === 'Ok' && data.routes?.length > 0) {
+      const coordinates = data.routes[0].geometry.coordinates.map(coord => ({
+        latitude: coord[1],
+        longitude: coord[0],
+      }));
+      setRouteCoordinates(coordinates);
+    } else {
+      console.warn('No route found');
+    }
+  } catch (err) {
+    console.error('Route fetch error:', err);
+  }
+};
+
+  // Decode polyline from Google Directions API
+  const decodePolyline = (encoded) => {
+    let points = [];
+    let index = 0,
+      lat = 0,
+      lng = 0;
+
+    while (index < encoded.length) {
+      let result = 0,
+        shift = 0;
+      let byte;
+
+      do {
+        byte = encoded.charCodeAt(index++) - 63;
+        result |= (byte & 0x1f) << shift;
+        shift += 5;
+      } while (byte >= 0x20);
+
+      let dlat = result & 1 ? ~(result >> 1) : result >> 1;
+      lat += dlat;
+
+      result = 0;
+      shift = 0;
+
+      do {
+        byte = encoded.charCodeAt(index++) - 63;
+        result |= (byte & 0x1f) << shift;
+        shift += 5;
+      } while (byte >= 0x20);
+
+      let dlng = result & 1 ? ~(result >> 1) : result >> 1;
+      lng += dlng;
+
+      points.push({
+        latitude: lat / 1e5,
+        longitude: lng / 1e5,
+      });
+    }
+
+    return points;
+  };
 
   const geocodeAddress = async () => {
     try {
@@ -234,6 +310,16 @@ export default function InAppMapModal({ visible, address, caseData, onClose, onS
               showsUserLocation={true}
               showsMyLocationButton={false}
             >
+              {gpsData && (
+                <Marker
+                  coordinate={{
+                    latitude: gpsData.latitude,
+                    longitude: gpsData.longitude,
+                  }}
+                  title="Current Location"
+                  pinColor="#00A550"
+                />
+              )}
               {mapCoordinates && (
                 <Marker
                   coordinate={{
@@ -242,6 +328,14 @@ export default function InAppMapModal({ visible, address, caseData, onClose, onS
                   }}
                   title="Destination"
                   description={address}
+                />
+              )}
+              {routeCoordinates.length > 0 && (
+                <Polyline
+                  coordinates={routeCoordinates}
+                  strokeColor="#2563eb"
+                  strokeWidth={4}
+                  geodesic={true}
                 />
               )}
             </MapView>
@@ -254,9 +348,7 @@ export default function InAppMapModal({ visible, address, caseData, onClose, onS
 
           {/* Header Overlay - Fixed positioning */}
           <View style={[styles.headerOverlay, { paddingTop: spacing.md }]}>
-            <TouchableOpacity onPress={onClose} style={styles.headerButton} activeOpacity={0.7}>
-              <Icon name="chevron-left" size={normalize(28)} color={colors.surface} />
-            </TouchableOpacity>
+
             <View style={{ flex: 1 }} />
             <TouchableOpacity
               style={styles.fullscreenButton}
@@ -328,7 +420,6 @@ export default function InAppMapModal({ visible, address, caseData, onClose, onS
                   <ActivityIndicator size="small" color={colors.surface} />
                 ) : (
                   <>
-                    <Icon name="check" size={normalize(18)} color={colors.surface} />
                     <Text style={[styles.buttonText, { color: colors.surface }]}>
                       Reached Destination
                     </Text>
@@ -341,23 +432,7 @@ export default function InAppMapModal({ visible, address, caseData, onClose, onS
           {/* Fullscreen Footer - Show only in fullscreen */}
           {fullscreenMap && (
             <View style={[styles.footerFullscreen, { paddingBottom: insets.bottom + spacing.md }]}>
-              <TouchableOpacity
-                style={[styles.button, styles.buttonPrimary]}
-                onPress={handleSubmit}
-                activeOpacity={0.75}
-                disabled={loading || !mapCoordinates}
-              >
-                {loading ? (
-                  <ActivityIndicator size="small" color={colors.surface} />
-                ) : (
-                  <>
-                    <Icon name="check" size={normalize(18)} color={colors.surface} />
-                    <Text style={[styles.buttonText, { color: colors.surface }]}>
-                      Reached Destination
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
+              
             </View>
           )}
         </View>
@@ -401,7 +476,7 @@ const styles = StyleSheet.create({
   // --------------------------
   headerOverlay: {
     position: 'absolute',
-    top: 0,
+    top: 40,
     left: 0,
     right: 0,
     flexDirection: 'row',
@@ -446,16 +521,18 @@ const styles = StyleSheet.create({
   // --------------------------
   addressCardContainer: {
     position: 'absolute',
-    bottom: normalize(80),
+    bottom: normalize(120), // Increased to avoid overlap with footer
     left: 0,
     right: 0,
     paddingHorizontal: spacing.lg,
+    zIndex: 11,
   },
 
   addressCard: {
     backgroundColor: colors.surface,
     borderRadius: normalize(14),
     padding: spacing.lg,
+    ...shadows.level2,
   },
 
   addressCardHeader: {

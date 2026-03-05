@@ -627,66 +627,69 @@ export default function CaseAssignPage() {
    * - status = "ASSIGNED"
    * - assignedAt = timestamp
    */
-  const confirmSubmit = async () => {
-    setLoading(true);
-    try {
-      console.log('🚀 Starting batch assignment process...');
-      let successCount = 0;
-      let failedCount = 0;
-      const failedUsers = [];
+  // REPLACE THE ENTIRE confirmSubmit FUNCTION WITH THIS:
 
-      // Submit assignments for each user
-      for (const [userId, cases] of Object.entries(assignments)) {
-        const allocationIds = cases.map(c => c.id);
+const confirmSubmit = async () => {
+  setLoading(true);
+  try {
+    console.log('🚀 Starting batch assignment process...');
+    let successCount = 0;
+    let failedCount = 0;
+    const failedUsers = [];
 
-        try {
-          console.log(`📤 Assigning ${allocationIds.length} cases to user ${userId}...`);
+    // Submit assignments for each user
+    for (const [userId, cases] of Object.entries(assignments)) {
+      const allocationIds = cases.map(c => c.id);
 
-          // ✅ Use caseAssignService instead of direct fetch
-          const response = await caseAssignService.assignCase(userId);
+      try {
+        console.log(`📤 Assigning ${allocationIds.length} cases to user ${userId}...`);
+        console.log(`   Allocation IDs: ${allocationIds.join(', ')}`);
 
-          console.log(`✅ Success for user ${userId}:`, response.data?.message);
-          successCount += allocationIds.length;
-        } catch (error) {
-          console.error(`❌ Failed to assign to user ${userId}:`, error.message);
-          failedCount += allocationIds.length;
-          failedUsers.push(userId);
-        }
+        // ✅ FIXED: Pass both userId and allocationIds
+        const response = await caseAssignService.assignCase(userId, allocationIds);
+
+        console.log(`✅ Success for user ${userId}:`, response.data?.message);
+        successCount += allocationIds.length;
+      } catch (error) {
+        console.error(`❌ Failed to assign to user ${userId}:`, error.message);
+        failedCount += allocationIds.length;
+        failedUsers.push(userId);
       }
-
-      // Show result
-      if (failedCount === 0) {
-        setSuccessMessage(`✅ Successfully assigned ${successCount} case(s)!`);
-        setTimeout(() => setSuccessMessage(''), 3000);
-        Alert.alert(
-          'Success',
-          `All ${successCount} case(s) have been assigned successfully!`
-        );
-        console.log(`🎉 All assignments completed: ${successCount} cases`);
-      } else {
-        setSuccessMessage(`⚠️ Partial success: ${successCount} assigned, ${failedCount} failed`);
-        setTimeout(() => setSuccessMessage(''), 3000);
-        Alert.alert(
-          'Partial Success',
-          `Assigned: ${successCount} cases\nFailed: ${failedCount} cases`
-        );
-        console.warn(`⚠️ Partial completion: ${successCount} succeeded, ${failedCount} failed`);
-      }
-
-      // Clear staging
-      setAssignments({});
-      setSelectedCase(null);
-      setShowApiModal(false);
-
-      // Refresh unassigned cases list
-      await fetchUnassignedCases();
-    } catch (error) {
-      console.error('❌ Critical error during submission:', error);
-      Alert.alert('Submission Error', error.message);
-    } finally {
-      setLoading(false);
     }
-  };
+
+    // Show result
+    if (failedCount === 0) {
+      setSuccessMessage(`✅ Successfully assigned ${successCount} case(s)!`);
+      setTimeout(() => setSuccessMessage(''), 3000);
+      Alert.alert(
+        'Success',
+        `All ${successCount} case(s) have been assigned successfully!`
+      );
+      console.log(`🎉 All assignments completed: ${successCount} cases`);
+    } else {
+      setSuccessMessage(`⚠️ Partial success: ${successCount} assigned, ${failedCount} failed`);
+      setTimeout(() => setSuccessMessage(''), 3000);
+      Alert.alert(
+        'Partial Success',
+        `Assigned: ${successCount} cases\nFailed: ${failedCount} cases`
+      );
+      console.warn(`⚠️ Partial completion: ${successCount} succeeded, ${failedCount} failed`);
+    }
+
+    // Clear staging
+    setAssignments({});
+    setSelectedCase(null);
+    setShowApiModal(false);
+
+    // Refresh unassigned cases list
+    await fetchUnassignedCases();
+  } catch (error) {
+    console.error('❌ Critical error during submission:', error);
+    Alert.alert('Submission Error', error.message);
+  } finally {
+    setLoading(false);
+  }
+};
 
   const copyToClipboard = (loanNumber) => {
     Clipboard.setString(loanNumber);

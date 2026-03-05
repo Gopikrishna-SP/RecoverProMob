@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,19 +11,631 @@ import {
   Alert,
   TextInput,
   FlatList,
+  Animated,
+  StatusBar,
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
 
+// ─────────────────────────────────────────────────────────────────────────────
+// RESPONSIVE FOUNDATION
+// ─────────────────────────────────────────────────────────────────────────────
 const { width } = Dimensions.get('screen');
 const guidelineBaseWidth = 375;
-const scale = (size) => (width / guidelineBaseWidth) * size;
-const normalize = (size) => Math.round(scale(size));
+const normalize = (size) => Math.round((width / guidelineBaseWidth) * size);
 
+// ─────────────────────────────────────────────────────────────────────────────
+// DESIGN TOKENS (Refined, Premium System)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const space = {
+  p4: normalize(4),
+  p8: normalize(8),
+  p12: normalize(12),
+  p16: normalize(16),
+  p20: normalize(20),
+  p24: normalize(24),
+  p32: normalize(32),
+  p40: normalize(40),
+  p48: normalize(48),
+};
+
+const fontSize = {
+  xs: normalize(11),
+  sm: normalize(12),
+  base: normalize(13),
+  lg: normalize(15),
+  xl: normalize(16),
+  '2xl': normalize(18),
+  '3xl': normalize(22),
+  '4xl': normalize(26),
+  '5xl': normalize(28),
+  '6xl': normalize(32),
+};
+
+const colors = {
+  background: '#F9FAFC',
+  surface: '#FFFFFF',
+  surfaceAlt: '#F8FAFD',
+  surfaceElevated: '#FCFDFE',
+  surfaceInset: '#F5F7FC',
+
+  textPrimary: '#0F1419',
+  textSecondary: '#526472',
+  textTertiary: '#8B94A3',
+  textMuted: '#A8B3BE',
+
+  primary: '#0284C7',
+  primaryLight: '#F0F9FF',
+  primaryDark: '#0284C7',
+
+  success: '#059669',
+  successLight: '#ECFDF5',
+
+  warning: '#D97706',
+  warningLight: '#FFFBEB',
+
+  error: '#DC2626',
+  errorLight: '#FEF2F2',
+
+  accent: '#7C3AED',
+  accentLight: '#F3E8FF',
+
+  info: '#0284C7',
+  infoLight: '#F0F9FF',
+
+  gray50: '#F9FAFB',
+  gray100: '#F3F4F6',
+  gray200: '#E5E7EB',
+  gray300: '#D1D5DB',
+  gray400: '#9CA3AF',
+  gray500: '#6B7280',
+  gray600: '#4B5563',
+  gray700: '#374151',
+  gray800: '#1F2937',
+  gray900: '#111827',
+
+  border: '#E5EAEF',
+  divider: '#F1F3F6',
+};
+
+const shadows = {
+  xs: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: normalize(1) },
+    shadowOpacity: 0.04,
+    shadowRadius: normalize(2),
+    elevation: 1,
+  },
+  sm: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: normalize(2) },
+    shadowOpacity: 0.05,
+    shadowRadius: normalize(4),
+    elevation: 1,
+  },
+  base: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: normalize(4) },
+    shadowOpacity: 0.06,
+    shadowRadius: normalize(8),
+    elevation: 2,
+  },
+  md: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: normalize(8) },
+    shadowOpacity: 0.07,
+    shadowRadius: normalize(16),
+    elevation: 4,
+  },
+};
+
+const radius = {
+  sm: normalize(8),
+  md: normalize(12),
+  lg: normalize(14),
+  xl: normalize(16),
+  full: normalize(9999),
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STYLESHEET (OPTIMIZED SPACING - SaaS Premium)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+
+  content: {
+    paddingHorizontal: space.p16,
+    paddingTop: space.p12,
+    paddingBottom: space.p32,
+  },
+
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+  },
+
+  loadingText: {
+    marginTop: space.p12,
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    fontWeight: '500',
+    letterSpacing: 0.3,
+  },
+
+  /* ────────────────────── HEADER ────────────────────── */
+  headerSection: {
+    paddingHorizontal: space.p20,
+    paddingTop: space.p20,
+    paddingBottom: space.p20,
+    marginBottom: space.p24,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+
+  headerGradientOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radius.lg,
+    opacity: 0.03,
+  },
+
+  welcomeLabel: {
+    fontSize: fontSize.xs,
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontWeight: '700',
+    marginBottom: space.p8,
+    letterSpacing: 3,
+    textTransform: 'uppercase',
+    padding: 4,
+  },
+
+  greetingContainer: {
+    marginBottom: space.p12,
+  },
+
+  greetingText: {
+    fontSize: fontSize['6xl'],
+    fontWeight: '700',
+    color: '#ffffff',
+    letterSpacing: -0.3,
+  },
+
+  greetingSubtitle: {
+    fontSize: fontSize.sm,
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontWeight: '400',
+    marginTop: space.p4,
+    letterSpacing: 0.3,
+  },
+
+  dateTimeContainer: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: radius.md,
+    padding: space.p12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+
+  dateInfo: {
+    flexDirection: 'column',
+  },
+
+  dateNumber: {
+    fontSize: fontSize['3xl'],
+    fontWeight: '700',
+    color: '#ffffff',
+    lineHeight: normalize(28),
+  },
+
+  dateLabel: {
+    fontSize: fontSize.xs,
+    color: 'rgba(255, 255, 255, 0.65)',
+    marginTop: space.p2,
+    fontWeight: '400',
+  },
+
+  dateIconContainer: {
+    opacity: 0.8,
+  },
+
+  /* ────────────────────── STATS GRID ────────────────────── */
+  statsContainer: {
+    marginBottom: space.p24,
+  },
+
+  statsSectionLabel: {
+    fontSize: fontSize.xs,
+    fontWeight: '600',
+    color: colors.textTertiary,
+    marginBottom: space.p8,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+
+  horizontalMetricsScroll: {
+    marginHorizontal: normalize(-16),
+    paddingHorizontal: space.p16,
+    marginBottom: space.p16,
+  },
+
+  metricsRow: {
+    gap: space.p12,
+  },
+
+  metricCard: {
+    minWidth: normalize(160),
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.p16,
+    ...shadows.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+
+  metricLabel: {
+    fontSize: fontSize.xs,
+    fontWeight: '500',
+    color: colors.textTertiary,
+    marginBottom: space.p8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+
+  metricValue: {
+    fontSize: fontSize['4xl'],
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: space.p8,
+  },
+
+  metricIconContainer: {
+    width: space.p40,
+    height: space.p40,
+    borderRadius: radius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  /* ────────────────────── COMPACT STAT CARD ────────────────────── */
+  statsFullWidth: {
+    marginBottom: space.p24,
+  },
+
+  compactStatCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.p16,
+    ...shadows.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  compactStatContent: {
+    flex: 1,
+  },
+
+  compactStatLabel: {
+    fontSize: fontSize.xs,
+    fontWeight: '500',
+    color: colors.textTertiary,
+    marginBottom: space.p4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+
+  compactStatValue: {
+    fontSize: fontSize['3xl'],
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+
+  compactStatIcon: {
+    width: space.p48,
+    height: space.p48,
+    borderRadius: radius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  /* ────────────────────── PENDING CARD ────────────────────── */
+  pendingCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.p20,
+    marginBottom: space.p24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.sm,
+  },
+
+  pendingHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: space.p16,
+  },
+
+  pendingTitleGroup: {
+    flex: 1,
+  },
+
+  pendingTitle: {
+    fontSize: fontSize.xs,
+    fontWeight: '700',
+    color: colors.textTertiary,
+    marginBottom: space.p8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+
+  pendingAmount: {
+    fontSize: fontSize['4xl'],
+    fontWeight: '700',
+    color: colors.error,
+  },
+
+  pendingInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.p8,
+    paddingVertical: space.p12,
+    paddingHorizontal: space.p16,
+    backgroundColor: colors.errorLight,
+    borderRadius: radius.md,
+    marginBottom: space.p16,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+
+  pendingText: {
+    fontSize: fontSize.base,
+    fontWeight: '500',
+    color: colors.error,
+    flex: 1,
+  },
+
+  openButton: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: space.p12,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: space.p8,
+    minHeight: normalize(44),
+    ...shadows.sm,
+  },
+
+  openButtonText: {
+    fontSize: fontSize.base,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+
+  /* ────────────────────── MODAL ────────────────────── */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.5)',
+    justifyContent: 'flex-end',
+  },
+
+  modalContainer: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    height: '92%',
+    paddingTop: space.p12,
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: space.p20,
+    paddingVertical: space.p16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+
+  modalTitle: {
+    fontSize: fontSize['2xl'],
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+
+  /* ────────────────────── LIST CONTAINER ────────────────────── */
+  listContainer: {
+    paddingHorizontal: space.p16,
+    paddingTop: space.p16,
+  },
+
+  collectionItem: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.p16,
+    marginBottom: space.p12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.xs,
+  },
+
+  itemInfo: {
+    marginBottom: space.p12,
+  },
+
+  loanNumber: {
+    fontSize: fontSize.lg,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: space.p6,
+  },
+
+  itemDetails: {
+    gap: space.p6,
+  },
+
+  detailText: {
+    fontSize: fontSize.xs,
+    fontWeight: '500',
+    color: colors.textSecondary,
+  },
+
+  amountBox: {
+    paddingVertical: space.p12,
+    paddingHorizontal: space.p16,
+    backgroundColor: colors.successLight,
+    borderRadius: radius.md,
+    marginBottom: space.p16,
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+  },
+
+  amount: {
+    fontSize: fontSize.lg,
+    fontWeight: '700',
+    color: colors.success,
+    textAlign: 'center',
+  },
+
+  /* ────────────────────── ACTION BUTTONS ────────────────────── */
+  actionButtons: {
+    flexDirection: 'row',
+    gap: space.p8,
+  },
+
+  btn: {
+    flex: 1,
+    paddingVertical: space.p12,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: space.p6,
+    minHeight: normalize(44),
+  },
+
+  approveBtn: {
+    backgroundColor: colors.primary,
+    ...shadows.xs,
+  },
+
+  rejectBtn: {
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.error,
+  },
+
+  btnText: {
+    fontSize: fontSize.sm,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+
+  rejectBtnText: {
+    color: colors.error,
+  },
+
+  /* ────────────────────── REJECTION INPUT ────────────────────── */
+  reasonInputSection: {
+    gap: space.p12,
+  },
+
+  reasonInput: {
+    backgroundColor: colors.surfaceInset,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: space.p16,
+    paddingVertical: space.p12,
+    fontSize: fontSize.base,
+    minHeight: normalize(80),
+    textAlignVertical: 'top',
+    color: colors.textPrimary,
+  },
+
+  submitBtn: {
+    paddingVertical: space.p12,
+    borderRadius: radius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: normalize(44),
+  },
+
+  submitBtnText: {
+    fontSize: fontSize.base,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+
+  /* ────────────────────── EMPTY STATE ────────────────────── */
+  emptyContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: space.p48,
+  },
+
+  emptyText: {
+    fontSize: fontSize.base,
+    fontWeight: '500',
+    color: colors.textSecondary,
+    marginTop: space.p16,
+  },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// METRIC CARD COMPONENT
+// ─────────────────────────────────────────────────────────────────────────────
+const MetricCard = ({ label, value, icon, color }) => (
+  <View style={styles.metricCard}>
+    <Text style={styles.metricLabel}>{label}</Text>
+    <Text style={[styles.metricValue, { color }]}>{value}</Text>
+    <View style={[styles.metricIconContainer, { backgroundColor: `${color}15` }]}>
+      <Icon name={icon} size={normalize(20)} color={color} />
+    </View>
+  </View>
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// COMPACT STAT CARD COMPONENT
+// ─────────────────────────────────────────────────────────────────────────────
+const CompactStatCard = ({ label, value, icon, accentColor }) => (
+  <View style={styles.compactStatCard}>
+    <View style={styles.compactStatContent}>
+      <Text style={styles.compactStatLabel}>{label}</Text>
+      <Text style={styles.compactStatValue}>{value}</Text>
+    </View>
+    <View style={[styles.compactStatIcon, { backgroundColor: `${accentColor}15` }]}>
+      <Icon name={icon} size={normalize(24)} color={accentColor} />
+    </View>
+  </View>
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MAIN COMPONENT
+// ─────────────────────────────────────────────────────────────────────────────
 export default function BankAdminDash() {
   const { apiClient } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [firstName, setFirstName] = useState('Bank Admin');
+  const [currentDate] = useState(new Date());
+  const fadeAnim = useRef(new Animated.Value(0)).current;
 
   // Dashboard Stats
   const [stats, setStats] = useState({
@@ -36,7 +648,7 @@ export default function BankAdminDash() {
 
   // Unapproved Collections
   const [unapprovedCollections, setUnapprovedCollections] = useState([]);
-  
+
   // Modal State
   const [showModal, setShowModal] = useState(false);
   const [approvingId, setApprovingId] = useState(null);
@@ -45,13 +657,21 @@ export default function BankAdminDash() {
   const [reasonInputId, setReasonInputId] = useState(null);
 
   useEffect(() => {
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 500,
+      useNativeDriver: true,
+    }).start();
+  }, [fadeAnim]);
+
+  useEffect(() => {
     fetchData();
   }, [apiClient]);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      
+
       // Fetch dashboard stats
       const statsRes = await apiClient.get('/bank/dashboard/stats');
       setStats(statsRes.data || stats);
@@ -59,7 +679,7 @@ export default function BankAdminDash() {
       // Fetch unapproved collections
       const collectionsRes = await apiClient.get('/bank/dashboard/collections/pending');
       setUnapprovedCollections(Array.isArray(collectionsRes.data) ? collectionsRes.data : []);
-      
+
       setLoading(false);
     } catch (err) {
       Alert.alert('Error', 'Failed to load dashboard');
@@ -118,71 +738,133 @@ export default function BankAdminDash() {
     }
   };
 
+  const getDateDay = () => currentDate.getDate();
+
+  const getDateMonthYear = () => {
+    const options = { month: 'short', year: 'numeric' };
+    const monthYear = currentDate.toLocaleDateString('en-IN', options);
+    const day = currentDate.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase();
+    return `${monthYear} · ${day}`;
+  };
+
+  const getTimeGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const WelcomeHeader = () => (
+    <LinearGradient
+      colors={['#1E40AF', '#0284C7', '#06B6D4']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.headerSection}
+    >
+      <View><Text style={styles.welcomeLabel}>{getTimeGreeting()}</Text></View>
+      <View style={styles.greetingContainer}>
+        <Text style={styles.greetingText}>{firstName}</Text>
+        <Text style={styles.greetingSubtitle}>
+          Here's your collection overview
+        </Text>
+      </View>
+      <View style={styles.dateTimeContainer}>
+        <View style={styles.dateInfo}>
+          <Text style={styles.dateNumber}>{getDateDay()}</Text>
+          <Text style={styles.dateLabel}>{getDateMonthYear()}</Text>
+        </View>
+        <View style={styles.dateIconContainer}>
+          <Icon name="calendar-outline" size={normalize(24)} color="#ffffff" />
+        </View>
+      </View>
+    </LinearGradient>
+  );
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.loadingText}>Loading dashboard...</Text>
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.content}>
-        
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Bank Dashboard</Text>
-          <Icon name="bank" size={28} color="#2563eb" />
+    <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <View style={styles.content}>
+          <WelcomeHeader />
+
+          {/* Key Metrics Section */}
+          <View style={styles.statsContainer}>
+            <Text style={styles.statsSectionLabel}>KEY METRICS</Text>
+
+            {/* Horizontal Scrolling Metrics */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.horizontalMetricsScroll}
+              contentContainerStyle={styles.metricsRow}
+            >
+              <MetricCard
+                label="Case Value"
+                value={formatCurrency(stats.totalCaseValue)}
+                icon="briefcase-outline"
+                color={colors.primary}
+              />
+              <MetricCard
+                label="Today"
+                value={formatCurrency(stats.todayCollections)}
+                icon="cash-plus"
+                color={colors.success}
+              />
+              <MetricCard
+                label="Total"
+                value={formatCurrency(stats.totalCollection)}
+                icon="chart-line"
+                color={colors.primary}
+              />
+              <MetricCard
+                label="Yesterday"
+                value={formatCurrency(stats.yesterdayCollection)}
+                icon="calendar-check"
+                color={colors.warning}
+              />
+            </ScrollView>
+          </View>
+
+          {/* Pending For Approval Card */}
+          <View style={styles.statsFullWidth}>
+            <View style={styles.pendingCard}>
+              <View style={styles.pendingHeader}>
+                <View style={styles.pendingTitleGroup}>
+                  <Text style={styles.pendingTitle}>Pending for Approval</Text>
+                  <Text style={styles.pendingAmount}>
+                    {formatCurrency(stats.pendingForApproval)}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.pendingInfo}>
+                <Icon name="alert-circle" size={normalize(18)} color={colors.error} />
+                <Text style={styles.pendingText}>
+                  {unapprovedCollections.length} collection(s) awaiting approval
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.openButton}
+                onPress={() => setShowModal(true)}
+                activeOpacity={0.7}
+              >
+                <Icon name="check-circle-outline" size={normalize(18)} color="#ffffff" />
+                <Text style={styles.openButtonText}>View & Approve</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
-
-        {/* Metrics */}
-        <View style={styles.metricsGrid}>
-          <View style={styles.metric}>
-            <Text style={styles.metricLabel}>CASE VALUE</Text>
-            <Text style={styles.metricValue}>{formatCurrency(stats.totalCaseValue)}</Text>
-          </View>
-          <View style={styles.metric}>
-            <Text style={styles.metricLabel}>TODAY</Text>
-            <Text style={[styles.metricValue, { color: '#16a34a' }]}>
-              {formatCurrency(stats.todayCollections)}
-            </Text>
-          </View>
-          <View style={styles.metric}>
-            <Text style={styles.metricLabel}>TOTAL</Text>
-            <Text style={[styles.metricValue, { color: '#2563eb' }]}>
-              {formatCurrency(stats.totalCollection)}
-            </Text>
-          </View>
-          <View style={styles.metric}>
-            <Text style={styles.metricLabel}>YESTERDAY</Text>
-            <Text style={styles.metricValue}>{formatCurrency(stats.yesterdayCollection)}</Text>
-          </View>
-        </View>
-
-        {/* Pending For Approval Card */}
-        <View style={styles.pendingCard}>
-          <View style={styles.pendingHeader}>
-            <Text style={styles.pendingTitle}>PENDING FOR APPROVAL</Text>
-            <Text style={styles.pendingAmount}>{formatCurrency(stats.pendingForApproval)}</Text>
-          </View>
-
-          <View style={styles.pendingInfo}>
-            <Icon name="alert-circle" size={18} color="#dc2626" />
-            <Text style={styles.pendingText}>
-              {unapprovedCollections.length} collection(s) awaiting approval
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.openButton}
-            onPress={() => setShowModal(true)}
-          >
-            <Icon name="check-circle-outline" size={16} color="#fff" />
-            <Text style={styles.openButtonText}>View & Approve</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      </ScrollView>
 
       {/* MODAL: Unapproved Collections */}
       <Modal
@@ -193,14 +875,13 @@ export default function BankAdminDash() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
-            
             {/* Modal Header */}
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                Unapproved Collections ({unapprovedCollections.length})
+                Approvals ({unapprovedCollections.length})
               </Text>
-              <TouchableOpacity onPress={() => setShowModal(false)}>
-                <Icon name="close" size={24} color="#0f172a" />
+              <TouchableOpacity onPress={() => setShowModal(false)} activeOpacity={0.6}>
+                <Icon name="close" size={normalize(24)} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
 
@@ -208,9 +889,19 @@ export default function BankAdminDash() {
             <FlatList
               data={unapprovedCollections}
               keyExtractor={(item) => item.id.toString()}
+              contentContainerStyle={styles.listContainer}
+              ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                  <Icon
+                    name="folder-open"
+                    size={normalize(48)}
+                    color={colors.textTertiary}
+                  />
+                  <Text style={styles.emptyText}>No pending approvals</Text>
+                </View>
+              }
               renderItem={({ item }) => (
                 <View style={styles.collectionItem}>
-                  
                   {/* Collection Info */}
                   <View style={styles.itemInfo}>
                     <Text style={styles.loanNumber}>{item.loanNumber}</Text>
@@ -237,28 +928,31 @@ export default function BankAdminDash() {
                     <View style={styles.reasonInputSection}>
                       <TextInput
                         style={styles.reasonInput}
-                        placeholder="Rejection reason..."
+                        placeholder="Enter rejection reason..."
+                        placeholderTextColor={colors.textMuted}
                         value={rejectReason}
                         onChangeText={setRejectReason}
                         multiline
                       />
                       <TouchableOpacity
-                        style={[styles.submitBtn, { backgroundColor: '#dc2626' }]}
+                        style={[styles.submitBtn, { backgroundColor: colors.error }]}
                         onPress={() => handleReject(item.id)}
                         disabled={rejectingId === item.id}
+                        activeOpacity={0.7}
                       >
                         {rejectingId === item.id ? (
-                          <ActivityIndicator color="#fff" size="small" />
+                          <ActivityIndicator color="#ffffff" size="small" />
                         ) : (
-                          <Text style={styles.submitBtnText}>Reject</Text>
+                          <Text style={styles.submitBtnText}>Confirm Rejection</Text>
                         )}
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.submitBtn, { backgroundColor: '#64748b' }]}
+                        style={[styles.submitBtn, { backgroundColor: colors.textTertiary }]}
                         onPress={() => {
                           setReasonInputId(null);
                           setRejectReason('');
                         }}
+                        activeOpacity={0.7}
                       >
                         <Text style={styles.submitBtnText}>Cancel</Text>
                       </TouchableOpacity>
@@ -270,354 +964,38 @@ export default function BankAdminDash() {
                         style={[styles.btn, styles.approveBtn]}
                         onPress={() => handleApprove(item.id)}
                         disabled={approvingId === item.id}
+                        activeOpacity={0.7}
                       >
                         {approvingId === item.id ? (
-                          <ActivityIndicator color="#fff" size="small" />
+                          <ActivityIndicator color="#ffffff" size="small" />
                         ) : (
                           <>
-                            <Icon name="check-circle" size={14} color="#fff" />
+                            <Icon
+                              name="check-circle"
+                              size={normalize(16)}
+                              color="#ffffff"
+                            />
                             <Text style={styles.btnText}>Approve</Text>
                           </>
                         )}
                       </TouchableOpacity>
-
                       <TouchableOpacity
                         style={[styles.btn, styles.rejectBtn]}
                         onPress={() => setReasonInputId(item.id)}
+                        disabled={approvingId === item.id}
+                        activeOpacity={0.6}
                       >
-                        <Icon name="close-circle" size={14} color="#dc2626" />
-                        <Text style={[styles.btnText, { color: '#dc2626' }]}>Reject</Text>
+                        <Icon name="close-circle" size={normalize(16)} color={colors.error} />
+                        <Text style={[styles.btnText, styles.rejectBtnText]}>Reject</Text>
                       </TouchableOpacity>
                     </View>
                   )}
                 </View>
               )}
-              ListEmptyComponent={
-                <View style={styles.emptyContainer}>
-                  <Icon name="check-circle" size={48} color="#16a34a" />
-                  <Text style={styles.emptyText}>All collections approved!</Text>
-                </View>
-              }
-              scrollEnabled={true}
-              style={styles.listContainer}
             />
           </View>
         </View>
       </Modal>
-    </ScrollView>
+    </Animated.View>
   );
 }
-
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f1f5f9',
-  },
-
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-  },
-
-  content: {
-    paddingHorizontal: normalize(20),
-    paddingTop: normalize(20),
-    paddingBottom: normalize(40),
-  },
-
-  /* ================= HEADER ================= */
-
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: normalize(28),
-  },
-
-  headerTitle: {
-    fontSize: normalize(26),
-    fontWeight: '800',
-    color: '#0f172a',
-    letterSpacing: 0.3,
-  },
-
-  /* ================= METRICS GRID ================= */
-
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: normalize(28),
-    gap: normalize(16),
-  },
-
-  metric: {
-    flexGrow: 1,
-    flexBasis: '47%',
-    backgroundColor: '#ffffff',
-    borderRadius: normalize(18),
-    padding: normalize(18),
-
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 14,
-    elevation: 4,
-  },
-
-  metricLabel: {
-    fontSize: normalize(11),
-    fontWeight: '700',
-    color: '#64748b',
-    marginBottom: normalize(10),
-    letterSpacing: 1,
-  },
-
-  metricValue: {
-    fontSize: normalize(18),
-    fontWeight: '800',
-    color: '#0f172a',
-  },
-
-  /* ================= PENDING CARD ================= */
-
-  pendingCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: normalize(22),
-    padding: normalize(22),
-
-    shadowColor: '#000',
-    shadowOpacity: 0.07,
-    shadowOffset: { width: 0, height: 8 },
-    shadowRadius: 18,
-    elevation: 6,
-  },
-
-  pendingHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: normalize(16),
-  },
-
-  pendingTitle: {
-    fontSize: normalize(14),
-    fontWeight: '800',
-    color: '#0f172a',
-    letterSpacing: 0.8,
-  },
-
-  pendingAmount: {
-    fontSize: normalize(20),
-    fontWeight: '800',
-    color: '#dc2626',
-  },
-
-  pendingInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: normalize(10),
-    paddingVertical: normalize(12),
-    paddingHorizontal: normalize(14),
-    backgroundColor: '#fef2f2',
-    borderRadius: normalize(14),
-    marginBottom: normalize(20),
-  },
-
-  pendingText: {
-    fontSize: normalize(13),
-    fontWeight: '600',
-    color: '#7f1d1d',
-  },
-
-  openButton: {
-    backgroundColor: '#2563eb',
-    borderRadius: normalize(14),
-    paddingVertical: normalize(14),
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: normalize(8),
-
-    shadowColor: '#2563eb',
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 12,
-    elevation: 5,
-  },
-
-  openButtonText: {
-    fontSize: normalize(15),
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-
-  /* ================= MODAL ================= */
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15,23,42,0.6)',
-    justifyContent: 'flex-end',
-  },
-
-  modalContainer: {
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: normalize(28),
-    borderTopRightRadius: normalize(28),
-    height: '92%',
-    paddingTop: normalize(10),
-  },
-
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: normalize(22),
-    paddingVertical: normalize(18),
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-
-  modalTitle: {
-    fontSize: normalize(18),
-    fontWeight: '800',
-    color: '#0f172a',
-  },
-
-  /* ================= LIST ================= */
-
-  listContainer: {
-    paddingHorizontal: normalize(20),
-    paddingTop: normalize(20),
-  },
-
-  collectionItem: {
-    backgroundColor: '#ffffff',
-    borderRadius: normalize(20),
-    padding: normalize(18),
-    marginBottom: normalize(18),
-
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 14,
-    elevation: 3,
-  },
-
-  itemInfo: {
-    marginBottom: normalize(14),
-  },
-
-  loanNumber: {
-    fontSize: normalize(15),
-    fontWeight: '800',
-    color: '#0f172a',
-    marginBottom: normalize(6),
-  },
-
-  itemDetails: {
-    gap: normalize(6),
-  },
-
-  detailText: {
-    fontSize: normalize(12),
-    fontWeight: '500',
-    color: '#64748b',
-  },
-
-  amountBox: {
-    paddingVertical: normalize(10),
-    paddingHorizontal: normalize(12),
-    backgroundColor: '#ecfdf5',
-    borderRadius: normalize(12),
-    marginBottom: normalize(16),
-  },
-
-  amount: {
-    fontSize: normalize(15),
-    fontWeight: '800',
-    color: '#16a34a',
-    textAlign: 'center',
-  },
-
-  /* ================= ACTION BUTTONS ================= */
-
-  actionButtons: {
-    flexDirection: 'row',
-    gap: normalize(12),
-  },
-
-  btn: {
-    flex: 1,
-    paddingVertical: normalize(12),
-    borderRadius: normalize(14),
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: normalize(6),
-  },
-
-  approveBtn: {
-    backgroundColor: '#2563eb',
-  },
-
-  rejectBtn: {
-    backgroundColor: '#fff1f2',
-    borderWidth: 1,
-    borderColor: '#fecdd3',
-  },
-
-  btnText: {
-    fontSize: normalize(13),
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-
-  /* ================= REJECTION INPUT ================= */
-
-  reasonInputSection: {
-    gap: normalize(12),
-  },
-
-  reasonInput: {
-    backgroundColor: '#f8fafc',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: normalize(14),
-    paddingHorizontal: normalize(14),
-    paddingVertical: normalize(12),
-    fontSize: normalize(13),
-    minHeight: normalize(80),
-    textAlignVertical: 'top',
-  },
-
-  submitBtn: {
-    paddingVertical: normalize(12),
-    borderRadius: normalize(14),
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  submitBtnText: {
-    fontSize: normalize(13),
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-
-  /* ================= EMPTY STATE ================= */
-
-  emptyContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: normalize(80),
-  },
-
-  emptyText: {
-    fontSize: normalize(15),
-    fontWeight: '600',
-    color: '#64748b',
-    marginTop: normalize(16),
-  },
-});

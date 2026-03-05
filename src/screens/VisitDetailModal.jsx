@@ -177,9 +177,7 @@ export default function VisitDetailModal({ visible, data, onClose }) {
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeButton} activeOpacity={0.7}>
-            <Icon name="close" size={normalize(24)} color={colors.textPrimary} />
-          </TouchableOpacity>
+
           <Text style={styles.headerTitle}>Visit Details</Text>
           <View style={{ width: normalize(40) }} />
         </View>
@@ -536,7 +534,6 @@ function Divider() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -545,8 +542,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   closeButton: {
     width: normalize(40),

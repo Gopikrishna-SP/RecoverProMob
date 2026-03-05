@@ -1,170 +1,130 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View, Dimensions } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View, Dimensions, Animated, TextInput } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
-import { vendorService } from '../context/Api';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// NORMALIZE FUNCTION - MUST BE FIRST (used by all other constants)
-// ─────────────────────────────────────────────────────────────────────────────
+import { vendorService, profileService } from '../context/Api';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Columns } from 'lucide-react-native';
 
 const { width } = Dimensions.get('screen');
 const guidelineBaseWidth = 375;
-const scale = (size) => (width / guidelineBaseWidth) * size;
-const normalize = (size) => Math.round(scale(size));
+const normalize = (size) => Math.round((width / guidelineBaseWidth) * size);
 
 // ─────────────────────────────────────────────────────────────────────────────
-// RESPONSIVE SCALING SYSTEM (Base: 375px)
+// DESIGN TOKENS (Refined, Premium System)
 // ─────────────────────────────────────────────────────────────────────────────
 
-const DESIGN_WIDTH = 375;
-const DESIGN_HEIGHT = 812;
-
-const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
-
-/**
- * Normalize function: scales all values based on screen width
- * Reference device: iPhone 12 Pro (375px)
- * Supports: 320px (iPhone SE) → 414px+ (iPhone 13 Pro Max, Android)
- */
-
-// ─────────────────────────────────────────────────────────────────────────────
-// RESPONSIVE SPACING SYSTEM
-// ─────────────────────────────────────────────────────────────────────────────
-
-const baseSpacing = {
-  xxs: normalize(4),      // 4 → 3.4–4.4
-  xs: normalize(8),       // 8 → 6.8–8.8
-  sm: normalize(12),      // 12 → 10.2–13.2
-  md: normalize(16),      // 16 → 13.6–17.6
-  lg: normalize(20),      // 20 → 17–23
-  xl: normalize(24),      // 24 → 20.4–26.4
-  xxl: normalize(32),     // 32 → 27.2–35.2
-  xxxl: normalize(40),    // 40 → 34–44
+const space = {
+  p4: normalize(4),
+  p8: normalize(8),
+  p12: normalize(12),
+  p16: normalize(16),
+  p20: normalize(20),
+  p24: normalize(24),
+  p32: normalize(32),
+  p40: normalize(40),
+  p48: normalize(48),
 };
-
-// ─────────────────────────────────────────────────────────────────────────────
-// RESPONSIVE TYPOGRAPHY SYSTEM
-// ─────────────────────────────────────────────────────────────────────────────
 
 const fontSize = {
-  xs: normalize(11),      // Micro labels, table headers
-  sm: normalize(12),      // Small text, captions
-  base: normalize(14),    // Body text, secondary
-  lg: normalize(15),      // Table cells, primary body
-  xl: normalize(16),      // Large body, buttons
-  '2xl': normalize(18),   // Section subtitles
-  '3xl': normalize(22),   // Section titles
-  '4xl': normalize(26),   // Card subtitles
-  '5xl': normalize(30),   // Major stats
-  '6xl': normalize(34),   // Page headers
+  xs: normalize(11),
+  sm: normalize(12),
+  base: normalize(13),
+  lg: normalize(15),
+  xl: normalize(16),
+  '2xl': normalize(18),
+  '3xl': normalize(22),
+  '4xl': normalize(26),
+  '5xl': normalize(28),
+  '6xl': normalize(32),
 };
-
-// ─────────────────────────────────────────────────────────────────────────────
-// COLOR PALETTE (Premium, Accessible)
-// ─────────────────────────────────────────────────────────────────────────────
 
 const colors = {
-  // Backgrounds
-  background: '#f8f9fb',
-  surface: '#ffffff',
-  surfaceAlt: '#fafbfc',
+  background: '#F9FAFC',
+  surface: '#FFFFFF',
+  surfaceAlt: '#F8FAFD',
+  surfaceElevated: '#FCFDFE',
+  surfaceInset: '#F5F7FC',
 
-  // Text
-  textPrimary: '#0f172a',      // Slate-900
-  textSecondary: '#64748b',    // Slate-500
-  textTertiary: '#94a3b8',     // Slate-400
-  textInverse: '#ffffff',
+  textPrimary: '#0F1419',
+  textSecondary: '#526472',
+  textTertiary: '#8B94A3',
+  textMuted: '#A8B3BE',
 
-  // Borders & Dividers
-  borderLight: '#e2e8f0',       // Slate-200
-  borderMedium: '#cbd5e1',      // Slate-300
+  primary: '#00A550',
+  primaryLight: '#EEF2FF',
+  primaryDark: '#00A550',
 
-  // Semantic Colors
-  primary: '#2563eb',           // Blue-600
-  primaryLight: '#eff6ff',      // Blue-50
+  success: '#059669',
+  successLight: '#ECFDF5',
 
-  success: '#10b981',           // Emerald-500
-  successLight: '#ecfdf5',      // Emerald-50
+  warning: '#D97706',
+  warningLight: '#FFFBEB',
 
-  warning: '#f97316',           // Orange-500
-  warningLight: '#fff7ed',      // Orange-50
+  accent: '#7C3AED',
+  accentLight: '#F3E8FF',
 
-  info: '#2563eb',              // Blue-600
-  infoLight: '#eff6ff',         // Blue-50
+  info: '#0284C7',
+  infoLight: '#F0F9FF',
 
-  accent: '#a855f7',            // Purple-500
-  accentLight: '#faf5ff',       // Purple-50
+  gray50: '#F9FAFB',
+  gray100: '#F3F4F6',
+  gray200: '#E5E7EB',
+  gray300: '#D1D5DB',
+  gray400: '#9CA3AF',
+  gray500: '#6B7280',
+  gray600: '#4B5563',
+  gray700: '#374151',
+  gray800: '#1F2937',
+  gray900: '#111827',
 
-  error: '#ef4444',             // Red-500
-  errorLight: '#fef2f2',        // Red-50
+  border: '#E5EAEF',
+  divider: '#F1F3F6',
+
+  pending: '#F59E0B',
+  error: '#EF4444',
 };
-
-// ─────────────────────────────────────────────────────────────────────────────
-// SHADOW SYSTEM (Premium Elevation)
-// ─────────────────────────────────────────────────────────────────────────────
 
 const shadows = {
-  level0: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0,
-    shadowRadius: 0,
-    elevation: 0,
-  },
-  level1: {
-    shadowColor: '#0f172a',
+  xs: {
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: normalize(1) },
-    shadowOpacity: 0.08,
-    shadowRadius: normalize(3),
+    shadowOpacity: 0.04,
+    shadowRadius: normalize(2),
+    elevation: 1,
+  },
+  sm: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: normalize(2) },
+    shadowOpacity: 0.05,
+    shadowRadius: normalize(4),
+    elevation: 1,
+  },
+  base: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: normalize(4) },
+    shadowOpacity: 0.06,
+    shadowRadius: normalize(8),
     elevation: 2,
   },
-  level2: {
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: normalize(4) },
-    shadowOpacity: 0.12,
-    shadowRadius: normalize(6),
-    elevation: 4,
-  },
-  level3: {
-    shadowColor: '#0f172a',
+  md: {
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: normalize(8) },
-    shadowOpacity: 0.15,
-    shadowRadius: normalize(12),
-    elevation: 8,
-  },
-  level4: {
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: normalize(12) },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.07,
     shadowRadius: normalize(16),
-    elevation: 12,
+    elevation: 4,
   },
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// BORDER RADIUS SYSTEM
-// ─────────────────────────────────────────────────────────────────────────────
-
-const borderRadius = {
+const radius = {
   sm: normalize(8),
   md: normalize(12),
-  lg: normalize(16),
-  xl: normalize(18),
+  lg: normalize(14),
+  xl: normalize(16),
   full: normalize(9999),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TOUCH TARGET SIZING (Minimum 44x44 for accessibility)
-// ─────────────────────────────────────────────────────────────────────────────
-
-const touchTargets = {
-  small: normalize(36),
-  default: normalize(44),
-  large: normalize(48),
-};
-
-// ─────────────────────────────────────────────────────────────────────────────
-// STYLE SHEET
+// STYLESHEET (OPTIMIZED SPACING - SaaS Premium)
 // ─────────────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
@@ -173,10 +133,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
 
+  // Reduced top padding (16→12), optimized bottom padding
   content: {
-    paddingHorizontal: normalize(16),
-    paddingTop: normalize(16),
-    paddingBottom: normalize(32),
+    paddingHorizontal: space.p16,
+    paddingTop: space.p12,
+    paddingBottom: space.p32,
   },
 
   centerContainer: {
@@ -187,36 +148,565 @@ const styles = StyleSheet.create({
   },
 
   loadingText: {
-    marginTop: normalize(12),
-    fontSize: normalize(14),
-    color: '#64748b',
+    marginTop: space.p12,
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    fontWeight: '500',
+    letterSpacing: 0.3,
+  },
+
+  /* ────────────────────── HEADER ────────────────────── */
+  // Reduced padding (28→24 top, 24→20 bottom), tighter internal spacing
+  headerSection: {
+    paddingHorizontal: space.p20,
+    paddingTop: space.p20,
+    paddingBottom: space.p20,
+    marginBottom: space.p24,
+    borderRadius: radius.lg,
+    overflow: 'hidden', // IMPORTANT
+  },
+
+  headerGradientOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radius.lg,
+    opacity: 0.03,
+  },
+
+  welcomeLabel: {
+    fontSize: fontSize.xs,
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontWeight: '700',
+    marginBottom: space.p8,
+    letterSpacing: 3,
+    textTransform: 'uppercase',
+    padding: 4,
+  },
+
+  // Reduced bottom margin (16→12)
+  greetingContainer: {
+    marginBottom: space.p12,
+  },
+
+  greetingText: {
+    fontSize: fontSize['6xl'],
+    fontWeight: '700',
+    color: '#ffffff',
+    letterSpacing: -0.3,
+  },
+
+  greetingSubtitle: {
+    fontSize: fontSize.sm,
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontWeight: '400',
+    marginTop: space.p4,
+    letterSpacing: 0.3,
+  },
+
+  dateTimeContainer: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: radius.md,
+    padding: space.p12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+
+  dateInfo: {
+    flexDirection: 'column',
+  },
+
+  dateNumber: {
+    fontSize: fontSize['3xl'],
+    fontWeight: '700',
+    color: '#ffffff',
+    lineHeight: normalize(28),
+  },
+
+  dateLabel: {
+    fontSize: fontSize.xs,
+    color: 'rgba(255, 255, 255, 0.65)',
+    marginTop: space.p2,
+    fontWeight: '400',
+  },
+
+  dateIconContainer: {
+    opacity: 0.8,
+  },
+
+  /* ────────────────────── STATS GRID ────────────────────── */
+  // Reduced spacing (32→24) - still maintains hierarchy but more compact
+  statsContainer: {
+    marginBottom: space.p24,
+  },
+
+  statsSectionLabel: {
+    fontSize: fontSize.xs,
+    fontWeight: '600',
+    color: colors.textTertiary,
+    marginBottom: space.p8,
+    letterSpacing: 0.4,
+  },
+
+  // Negative margin removed, proper spacing restored
+  horizontalMetricsScroll: {
+    marginHorizontal: normalize(-16),
+    paddingHorizontal: space.p16,
+    marginBottom: space.p16,
+  },
+
+  metricsRow: {
+    gap: space.p8,
+    paddingRight: space.p8,
+  },
+
+  // Optimized card height: 100-110px max, tighter padding
+  metricCard: {
+    minWidth: normalize(150),
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.p12,
+    justifyContent: 'space-between',
+    ...shadows.xs,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    minHeight: normalize(100),
+  },
+
+  metricCardFocused: {
+    minWidth: normalize(180),
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.p12,
+    ...shadows.sm,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    minHeight: normalize(100),
+  },
+
+  // Micro spacing: label to value reduced (8→4)
+  metricLabel: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
+    fontWeight: '500',
+    marginBottom: space.p4,
+    letterSpacing: 0.3,
+  },
+
+  metricValue: {
+    fontSize: fontSize['3xl'],
+    fontWeight: '600',
+    color: colors.textPrimary,
+    lineHeight: normalize(28),
+    marginBottom: space.p4,
+  },
+
+
+
+  trendText: {
+    fontSize: fontSize.xs,
+    fontWeight: '500',
+    color: colors.success,
+  },
+
+  metricsGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space.p12,
+  },
+
+  gridMetricCard: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: space.p12,
+  },
+
+  gridMetricLabel: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
+    fontWeight: '500',
+    marginBottom: space.p8,
+    letterSpacing: 0.3,
+  },
+
+  gridMetricValue: {
+    fontSize: fontSize['3xl'],
+    fontWeight: '600',
+    color: colors.primary,
+    lineHeight: normalize(32),
+  },
+
+  metricAccent: {
+    width: normalize(4),
+    height: normalize(24),
+    borderRadius: radius.sm,
+    marginRight: space.p12,
+  },
+
+  /* ────────────────────── STAT CARDS ────────────────────── */
+  // Reduced gap (12→8) for tighter grouping
+  statsFullWidth: {
+    gap: space.p8,
+    marginBottom: space.p32,
+  },
+
+  // Premium Collections Card - Elevated Design
+  statCardCompact: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl, // Softer edges (16 instead of 12)
+    paddingHorizontal: space.p20, // Consistent horizontal padding
+    paddingVertical: space.p16, // Consistent vertical padding
+    minHeight: normalize(110), // Increased height for premium feel
+    justifyContent: 'space-between',
+    flexDirection: 'row',
+    alignItems: 'center',
+    ...shadows.md, // Higher elevation shadow
+    borderWidth: 1,
+    borderColor: colors.divider,
+  },
+
+  statCardCompactFocused: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    paddingHorizontal: space.p20,
+    paddingVertical: space.p16,
+    minHeight: normalize(110),
+    justifyContent: 'space-between',
+    flexDirection: 'row',
+    alignItems: 'center',
+    ...shadows.md,
+    borderWidth: 2,
+    borderColor: colors.primary + '30', // Light glow/outline around card
+  },
+
+  statCardCompactLeft: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingRight: space.p16, // Micro spacing between label and icon
+  },
+
+  statCardIconBar: {
+    width: normalize(6), // Slightly thicker
+    height: normalize(64), // Taller accent bar
+    borderRadius: radius.sm,
+    marginRight: space.p16,
+    // Rounded corners on accent bar with subtle glow
+    overflow: 'hidden',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: normalize(4) },
+    shadowOpacity: 0.15,
+    shadowRadius: normalize(8),
+    elevation: 3,
+  },
+
+  statIconCompact: {
+    width: normalize(56), // Increased icon size (44→56)
+    height: normalize(56),
+    borderRadius: radius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingRight: 4
+    // Icon background with slight transparency (handled in component)
+  },
+
+  statValueCompact: {
+    fontSize: normalize(60),   // Super-large value
+    fontWeight: '600',         // Bold for impact
+    color: colors.primary,
+    lineHeight: normalize(72), // Adjust line height
+    letterSpacing: 2,         // Slight tighter
+    textShadowColor: '#00000033', // subtle shadow
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+
+  statLabelCompact: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary, // Muted complementary color
+    fontWeight: '600', // Semi-bold font weight (500→600)
+    marginTop: space.p4, // Micro spacing (p2→p4)
+    letterSpacing: 0.5, // Slight letter spacing on label
+  },
+
+  collectionsContainer: {
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginVertical: space.p16,
+  backgroundColor: colors.surface,
+  borderRadius: radius.lg,
+  paddingVertical: space.p24,
+  paddingHorizontal: space.p16,
+  marginBottom: space.p24,
+  ...shadows.xs,
+  borderWidth: 1,
+  borderColor: colors.divider,
+},
+
+collectionsValueWrapper: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  columnGap: 0,
+  marginBottom: space.p8,
+},
+
+collectionsValue: {
+  fontSize: normalize(56),
+  fontWeight: '500',
+  color: colors.primary,
+  lineHeight: normalize(60),
+  paddingLeft: -40
+},
+
+collectionsLabel: {
+  fontSize: fontSize.sm,
+  fontWeight: '500',
+  color: colors.textTertiary,
+  textAlign: 'center',
+  letterSpacing: 0.3,
+},
+  /* ────────────────────── TABLE / OFFICERS ────────────────────── */
+  // Increased spacing between major sections (32–40pt): 32 maintained
+  section: {
+    marginBottom: space.p32,
+  },
+
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: space.p12,
+  },
+
+  sectionTitle: {
+    fontSize: fontSize.xs,
+    fontWeight: '600',
+    color: colors.textTertiary,
+    marginBottom: space.p8,
+    letterSpacing: 0.4,
+  },
+
+  sectionSubtitle: {
+    fontSize: fontSize.xs,
+    fontWeight: '500',
+    color: colors.textTertiary,
+    marginTop: space.p2,
+  },
+
+  searchFilterContainer: {
+    flexDirection: 'row',
+    gap: space.p8,
+    marginBottom: space.p12,
+  },
+
+  searchBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    paddingHorizontal: space.p12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    height: normalize(40),
+    ...shadows.xs,
+  },
+
+  searchInput: {
+    flex: 1,
+    fontSize: fontSize.sm,
+    color: colors.textPrimary,
+    paddingHorizontal: space.p8,
+  },
+
+  filterButton: {
+    width: normalize(40),
+    height: normalize(40),
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...shadows.xs,
+  },
+
+  tableCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.xs,
+  },
+
+  // Table header with minimal styling
+  tableHeader: {
+    flexDirection: 'row',
+    paddingVertical: space.p12,
+    paddingHorizontal: space.p16,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+
+  tableHeaderCell: {
+    fontSize: fontSize.xs,
+    fontWeight: '600',
+    color: colors.textTertiary,
+    letterSpacing: 0.3,
+  },
+
+  // Optimized row height: padding reduced (12→10), minHeight (56→48)
+  tableRow: {
+    flexDirection: 'row',
+    paddingVertical: space.p10,
+    paddingHorizontal: space.p16,
+    alignItems: 'center',
+    minHeight: normalize(48),
+    borderBottomWidth: 0.5,
+    borderBottomColor: colors.divider,
+  },
+
+  tableRowLast: {
+    borderBottomWidth: 0,
+  },
+
+  tableCell: {
+    fontSize: fontSize.sm,
+    color: colors.textPrimary,
     fontWeight: '500',
   },
 
-  /* ---------------- ERROR ---------------- */
+  tableCellSecondary: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
+    fontWeight: '400',
+  },
 
+  // Reduced size: 36→32px, micro spacing: margin (12→8)
+  avatarPlaceholder: {
+    width: normalize(32),
+    height: normalize(32),
+    borderRadius: radius.full,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: space.p8,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+
+  avatarText: {
+    fontSize: fontSize.xs,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+
+  officerInfo: {
+    flex: 1,
+  },
+
+  officerName: {
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+
+  officerRole: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
+    marginTop: space.p2,
+    fontWeight: '400',
+
+  },
+
+  onlineIndicator: {
+    width: normalize(8),
+    height: normalize(8),
+    borderRadius: radius.full,
+    backgroundColor: colors.success,
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+  },
+
+  badge: {
+    backgroundColor: colors.warningLight,
+    paddingVertical: space.p4,
+    paddingHorizontal: space.p8,
+    borderRadius: radius.full,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: normalize(32),
+    borderWidth: 1,
+    borderColor: colors.warning,
+  },
+
+  badgeText: {
+    fontSize: fontSize.xs,
+    fontWeight: '600',
+    color: colors.warning,
+  },
+
+  actionIconButton: {
+    width: normalize(32),
+    height: normalize(32),
+    borderRadius: radius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.primaryLight,
+  },
+
+  /* ────────────────────── EMPTY STATE ────────────────────── */
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.p20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: normalize(140),
+    borderWidth: 1,
+    borderColor: colors.divider,
+    borderStyle: 'dashed',
+  },
+
+  emptyText: {
+    fontSize: fontSize.sm,
+    color: colors.textTertiary,
+    fontWeight: '500',
+  },
+
+  /* ────────────────────── ERROR ────────────────────── */
   errorBox: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.lg,
-    padding: baseSpacing.md,
-    marginBottom: baseSpacing.lg,
+    borderRadius: radius.md,
+    padding: space.p16,
+    marginBottom: space.p16,
     borderLeftWidth: 3,
-    borderLeftColor: colors.error,
-    ...shadows.level1,
+    borderLeftColor: colors.warning,
+    borderWidth: 1,
+    borderColor: colors.warningLight,
+    ...shadows.xs,
   },
 
   errorText: {
-    color: colors.error,
-    fontSize: fontSize.base,
-    fontWeight: '500',
-    marginBottom: baseSpacing.sm,
+    color: colors.warning,
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    marginBottom: space.p12,
   },
 
   retryBtn: {
-    backgroundcolor: colors.primary,
-    paddingVertical: normalize(10),
-    paddingHorizontal: normalize(18),
-    borderRadius: normalize(8),
+    backgroundColor: colors.primary,
+    paddingVertical: space.p10,
+    paddingHorizontal: space.p16,
+    borderRadius: radius.md,
     alignSelf: 'flex-start',
     justifyContent: 'center',
     alignItems: 'center',
@@ -224,156 +714,104 @@ const styles = StyleSheet.create({
 
   retryText: {
     color: '#ffffff',
-    fontSize: normalize(14),
-    fontWeight: '600',
-  },
-
-  /* ---------------- STATS GRID ---------------- */
-
-  statsContainer: {
-    marginBottom: normalize(24),
-    gap: normalize(12),
-  },
-
-  statsRow: {
-    flexDirection: 'row',
-    gap: normalize(12),
-  },
-
-  statCardWrapper: {
-    flex: 1,
-  },
-
-  statCard: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xl,
-    padding: baseSpacing.lg,
-    minHeight: normalize(110),
-    justifyContent: 'space-between',
-    ...shadows.level2,
-  },
-
-  statCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-
-  statLabel: {
     fontSize: fontSize.sm,
     fontWeight: '600',
-    color: colors.textSecondary,
-    marginBottom: baseSpacing.xs,
-  },
-
-  statValue: {
-    fontSize: fontSize['4xl'],
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-
-
-  /* ---------------- SECTION ---------------- */
-
-  section: {
-    marginBottom: normalize(24),
-  },
-
-  sectionTitle: {
-    fontSize: normalize(18),
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-
-  sectionSubtitle: {
-    fontSize: normalize(14),
-    color: '#64748b',
-    marginTop: normalize(4),
-    marginBottom: normalize(16),
-    fontWeight: '500',
-  },
-
-  /* ---------------- TABLE CARD ---------------- */
-
-  tableCard: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xl,
-    overflow: 'hidden',
-    ...shadows.level1,
-  },
-
-  tableHeader: {
-    flexDirection: 'row',
-    paddingHorizontal: normalize(16),
-    paddingVertical: normalize(12),
-    backgroundColor: colors.surfaceAlt,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
-  },
-
-  tableHeaderCell: {
-    fontSize: normalize(12),
-    fontWeight: '700',
-    color: '#94a3b8',
-    letterSpacing: 0.5,
-  },
-
-  tableRow: {
-    flexDirection: 'row',
-    paddingHorizontal: normalize(16),
-    paddingVertical: normalize(14),
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-  },
-
-  tableRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(15,23,42,0.05)',
-  },
-
-  tableCell: {
-    fontSize: normalize(14),
-    color: '#0f172a',
-    fontWeight: '600',
-  },
-
-  viewBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primaryLight,
-    paddingHorizontal: baseSpacing.sm,
-    paddingVertical: baseSpacing.xs,
-    borderRadius: borderRadius.md,
-  },
-
-  viewBtnText: {
-    fontSize: normalize(13),
-    color: colors.primary,
-    fontWeight: '600',
-    marginLeft: normalize(6),
-  },
-
-  /* ---------------- EMPTY ---------------- */
-
-  emptyCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: normalize(12),
-    paddingVertical: normalize(48),
-    alignItems: 'center',
-
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
-    elevation: 3,
-  },
-
-  emptyText: {
-    fontSize: normalize(14),
-    color: '#94a3b8',
-    fontWeight: '500',
   },
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REUSABLE METRIC CARD COMPONENT
+// ─────────────────────────────────────────────────────────────────────────────
+
+const MetricCard = ({ label, value, icon, color, trend, comparison, accentColor }) => {
+  const [isHovered, setIsHovered] = useState(false);
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPressIn={() => setIsHovered(true)}
+      onPressOut={() => setIsHovered(false)}
+      style={[
+        styles.metricCard,
+        isHovered && { transform: [{ scale: 1.02 }] },
+      ]}
+    >
+      <View>
+        <Text style={styles.metricLabel}>{label}</Text>
+        <Text style={styles.metricValue}>{value}</Text>
+      </View>
+      {trend && (
+        <View style={styles.metricTrend}>
+          <Icon name="trending-up" size={normalize(12)} color={colors.success} />
+          <Text style={styles.trendText}>{trend}</Text>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// COMPACT STAT CARD WITH ACCENT BAR
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CompactStatCard = ({ label, value, icon, accentColor }) => {
+  const [isPressed, setIsPressed] = useState(false);
+  const scaleAnim = useState(new Animated.Value(1))[0];
+
+  const handlePressIn = () => {
+    setIsPressed(true);
+    Animated.timing(scaleAnim, {
+      toValue: 0.98,
+      duration: 120,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    setIsPressed(false);
+    Animated.timing(scaleAnim, {
+      toValue: 1,
+      duration: 150,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <Animated.View
+      style={{
+        transform: [{ scale: scaleAnim }],
+      }}
+    >
+      <TouchableOpacity
+        activeOpacity={0.95}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={[
+          styles.statCardCompact,
+          isPressed && styles.statCardCompactFocused, // Light glow/outline on press
+          isPressed && {
+            backgroundColor: colors.surfaceInset, // Highlighted background on press
+          },
+        ]}
+      >
+        <View style={styles.statCardCompactLeft}>
+          <Text style={styles.statValueCompact}>{value}</Text>
+          <Text style={styles.statLabelCompact}>{label}</Text>
+        </View>
+        <View
+          style={[
+            styles.statIconCompact,
+            {
+              backgroundColor: accentColor + '18', // Slightly more opaque for better icon visibility
+            },
+          ]}
+        >
+          <Icon name={icon} size={normalize(24)} color={accentColor} />
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPONENT
@@ -384,17 +822,35 @@ export default function VendorAdminDash() {
   const [error, setError] = useState(null);
   const [stats, setStats] = useState(null);
   const [officers, setOfficers] = useState([]);
+  const [firstName, setFirstName] = useState('User');
+  const [lastName, setLastName] = useState('');
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [fadeAnim] = useState(new Animated.Value(0));
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 600,
+      useNativeDriver: true,
+    }).start();
+  }, [fadeAnim]);
 
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
       setError(null);
 
-      // ✅ Use vendorService instead of direct axios
+      try {
+        const profileRes = await profileService.getProfile();
+        setFirstName(profileRes.data.firstName || 'User');
+        setLastName(profileRes.data.lastName || '');
+      } catch (err) {
+        console.warn('Profile fetch error:', err.message);
+        setFirstName('User');
+        setLastName('');
+      }
+
       try {
         const statsRes = await vendorService.getDashboardStats();
         setStats(statsRes.data || {});
@@ -403,13 +859,11 @@ export default function VendorAdminDash() {
         setStats({});
       }
 
-      // ✅ Use vendorService instead of direct axios
       try {
         const officersRes = await vendorService.getAllFieldOfficers();
         if (Array.isArray(officersRes.data)) {
           setOfficers(officersRes.data);
         } else if (officersRes.data && typeof officersRes.data === 'object') {
-          // If response is an object with array inside, extract it
           setOfficers(Object.values(officersRes.data).flat());
         } else {
           setOfficers([]);
@@ -427,137 +881,233 @@ export default function VendorAdminDash() {
     }
   };
 
-  const StatCard = ({ label, value, icon, color }) => (
-    <View style={[
-      styles.statCard,
-      {
-        backgroundColor: colors.surface,
-        borderLeftWidth: normalize(2),
-        borderLeftColor: color
-      }
-    ]}>
-      <View style={styles.statCardTop}>
-        <View>
-          <Text style={styles.statLabel}>{label}</Text>
-          <Text style={styles.statValue}>{value}</Text>
+  const getDateDay = () => currentDate.getDate();
+
+  const getDateMonthYear = () => {
+    const options = { month: 'short', year: 'numeric' };
+    const monthYear = currentDate.toLocaleDateString('en-IN', options);
+    const day = currentDate.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase();
+    return `${monthYear} · ${day}`;
+  };
+
+  const getInitials = (first, last) => {
+    return ((first?.[0] || '') + (last?.[0] || '')).toUpperCase() || 'O';
+  };
+
+  const getTimeGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const WelcomeHeader = () => (
+    <LinearGradient
+      colors={['#00A550', '#009845']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
+      style={styles.headerSection}
+    >
+      <View><Text style={styles.welcomeLabel}>{getTimeGreeting()}</Text></View>
+      <View style={styles.greetingContainer}>
+        <Text style={styles.greetingText}>{firstName}</Text>
+        <Text style={styles.greetingSubtitle}>
+          Here's what's happening with your operations
+        </Text>
+      </View>
+      <View style={styles.dateTimeContainer}>
+        <View style={styles.dateInfo}>
+          <Text style={styles.dateNumber}>{getDateDay()}</Text>
+          <Text style={styles.dateLabel}>{getDateMonthYear()}</Text>
+        </View>
+        <View style={styles.dateIconContainer}>
+          <Icon name="calendar-outline" size={normalize(24)} color="#ffffff" />
         </View>
       </View>
-    </View>
+    </LinearGradient>
   );
 
   if (loading) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading dashboard...</Text>
+        <Text style={styles.loadingText}>Loading your dashboard...</Text>
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.content}>
+    <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <View style={styles.content}>
+          <WelcomeHeader />
 
-        {/* Error Message */}
-        {error && (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity onPress={fetchDashboardData} style={styles.retryBtn}>
-              <Text style={styles.retryText}>Retry</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Stats Grid - 2x2 */}
-        <View style={styles.statsContainer}>
-          <View style={styles.statsRow}>
-            <View style={styles.statCardWrapper}>
-              <StatCard
-                label="Visits Pending Today"
-                value={stats?.visitsPendingToday || 0}
-                icon="clock-outline"
-                color="#cbd5e1"
-              />
-            </View>
-            <View style={styles.statCardWrapper}>
-              <StatCard
-                label="Collections Today"
-                value={`₹${stats?.collectionsToday || 0}`}
-                icon="account-multiple"
-                color="#cbd5e1"
-              />
-            </View>
-          </View>
-          <View style={styles.statsRow}>
-            <View style={styles.statCardWrapper}>
-              <StatCard
-                label="Visits Completed Today"
-                value={stats?.visitsCompletedToday || 0}
-                icon="check-circle"
-                color="#cbd5e1"
-              />
-            </View>
-            <View style={styles.statCardWrapper}>
-              <StatCard
-                label="Total Active Cases"
-                value={stats?.totalActiveCases || 0}
-                icon="briefcase"
-                color="#cbd5e1"
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Field Officers Section */}
-        <View style={styles.section}>
-
-          {officers.length > 0 ? (
-            <View style={styles.tableCard}>
-              <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeaderCell, { flex: 2 }]}>NAME</Text>
-                <Text style={[styles.tableHeaderCell, { flex: 1, textAlign: 'center' }]}>PENDING</Text>
-                <Text style={[styles.tableHeaderCell, { flex: 1, textAlign: 'right' }]}>ACTION</Text>
-              </View>
-
-              <FlatList
-                data={officers}
-                keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
-                scrollEnabled={false}
-                renderItem={({ item, index }) => (
-                  <View
-                    style={[
-                      styles.tableRow,
-                      index < officers.length - 1 && styles.tableRowBorder,
-                    ]}
-                  >
-                    <Text style={[styles.tableCell, { flex: 2 }]}>
-                      {item.firstName && item.lastName
-                        ? `${item.firstName} ${item.lastName}`
-                        : item.name || 'N/A'}
-                    </Text>
-                    <Text style={[styles.tableCell, { flex: 1, textAlign: 'center' }]}>
-                      {item.pendingCount || item.pending || 0}
-                    </Text>
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      style={[styles.tableCell, { flex: 1, alignItems: 'flex-end' }]}
-                    >
-                      <View style={styles.viewBtn}>
-                        <Icon name="eye" size={normalize(14)} color={colors.primary} />
-                        <Text style={styles.viewBtnText}>View</Text>
-                      </View>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              />
-            </View>
-          ) : (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyText}>No field officers found</Text>
+          {error && (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{error}</Text>
+              <TouchableOpacity onPress={fetchDashboardData} style={styles.retryBtn}>
+                <Text style={styles.retryText}>Retry</Text>
+              </TouchableOpacity>
             </View>
           )}
+
+          {/* Key Metrics Section */}
+          <View style={styles.statsContainer}>
+            <Text style={styles.statsSectionLabel}>KEY METRICS</Text>
+
+            {/* Grid Layout - 3 columns */}
+            <View style={styles.metricsGrid}>
+              <View style={styles.gridMetricCard}>
+                <Text style={styles.gridMetricLabel}>Visit Completed</Text>
+                <Text style={styles.gridMetricValue}>{stats?.visitsCompletedToday || 0}</Text>
+              </View>
+              <View style={styles.gridMetricCard}>
+                <Text style={styles.gridMetricLabel}>Pending Visits</Text>
+                <Text style={styles.gridMetricValue}>{stats?.visitsPendingToday || 0}</Text>
+              </View>
+              <View style={styles.gridMetricCard}>
+                <Text style={styles.gridMetricLabel}>Active Cases</Text>
+                <Text style={styles.gridMetricValue}>{stats?.totalActiveCases || 0}</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Collections Card */}
+          <View style={styles.collectionsContainer}>
+            <View style={styles.collectionsValueWrapper}>
+              <Icon name="currency-inr" size={44} color="#526472" />
+              <Text style={styles.collectionsValue}>
+                {stats?.collectionsToday || 0}
+              </Text>
+            </View>
+            <Text style={styles.collectionsLabel}>Today's Collection</Text>
+          </View>
+
+          {/* Field Officers Section */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View>
+                <Text style={styles.sectionTitle}>FIELD OFFICERS</Text>
+              </View>
+            </View>
+
+            {officers.length > 0 ? (
+              <View>
+                <View style={styles.searchFilterContainer}>
+                  <View style={styles.searchBar}>
+                    <Icon
+                      name="magnify"
+                      size={normalize(18)}
+                      color={colors.textMuted}
+                    />
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder="Search officers..."
+                      placeholderTextColor={colors.textMuted}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.tableCard}>
+                  <View style={styles.tableHeader}>
+                    <Text style={[styles.tableHeaderCell, { flex: 2 }]}>
+                      Officer
+                    </Text>
+                    <Text
+                      style={[
+                        styles.tableHeaderCell,
+                        { flex: 1, textAlign: 'center' },
+                      ]}
+                    >
+                      Pending
+                    </Text>
+                    <Text
+                      style={[
+                        styles.tableHeaderCell,
+                        { flex: 1, textAlign: 'right' },
+                      ]}
+                    >
+                      Action
+                    </Text>
+                  </View>
+
+                  <FlatList
+                    data={officers}
+                    keyExtractor={(item) =>
+                      item.id?.toString() || Math.random().toString()
+                    }
+                    scrollEnabled={false}
+                    renderItem={({ item, index }) => {
+                      const pendingCount = item.pendingCount || item.pending || 0;
+                      const isLast = index === officers.length - 1;
+
+                      return (
+                        <View
+                          style={[
+                            styles.tableRow,
+                            isLast && styles.tableRowLast,
+                          ]}
+                        >
+                          <View style={[{ flex: 2 }, { flexDirection: 'row', alignItems: 'center' }]}>
+                            <View style={styles.avatarPlaceholder}>
+                              <Text style={styles.avatarText}>
+                                {getInitials(item.firstName, item.lastName)}
+                              </Text>
+                              <View style={styles.onlineIndicator} />
+                            </View>
+                            <View style={styles.officerInfo}>
+                              <Text style={styles.officerName}>
+                                {item.firstName && item.lastName
+                                  ? `${item.firstName} ${item.lastName}`
+                                  : item.name || 'N/A'}
+                              </Text>
+                              <Text style={styles.officerRole}>Field Officer</Text>
+                            </View>
+                          </View>
+
+                          <View
+                            style={[
+                              { flex: 1 },
+                              { justifyContent: 'center', alignItems: 'center' },
+                            ]}
+                          >
+                            <View style={styles.badge}>
+                              <Text style={styles.badgeText}>{pendingCount}</Text>
+                            </View>
+                          </View>
+
+                          <TouchableOpacity
+                            activeOpacity={0.6}
+                            style={[{ flex: 1 }, { alignItems: 'flex-end' }]}
+                          >
+                            <View style={styles.actionIconButton}>
+                              <Icon
+                                name="arrow-right"
+                                size={normalize(16)}
+                                color={colors.primary}
+                              />
+                            </View>
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    }}
+                  />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.emptyCard}>
+                <Icon
+                  name="folder-open"
+                  size={normalize(48)}
+                  color={colors.textTertiary}
+                  style={{ marginBottom: space.p16 }}
+                />
+                <Text style={styles.emptyText}>No field officers found</Text>
+              </View>
+            )}
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </Animated.View>
   );
 }

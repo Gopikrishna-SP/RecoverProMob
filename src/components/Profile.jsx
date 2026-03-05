@@ -67,12 +67,6 @@ export default function Profile() {
       <View style={styles.avatar}>
         <Text style={styles.initials}>{initials}</Text>
       </View>
-      <View style={styles.info}>
-        <Text style={styles.name} numberOfLines={1}>
-          {profileData.firstName} {profileData.lastName}
-        </Text>
-        <Text style={styles.role} numberOfLines={1}>{roleDisplay}</Text>
-      </View>
     </View>
   );
 }
@@ -96,13 +90,12 @@ const styles = StyleSheet.create({
   },
 
   avatar: {
-    width: normalize(isLargeDevice ? 44 : 40),
-    height: normalize(isLargeDevice ? 44 : 40),
+    width: normalize(isLargeDevice ? 40 : 36),
+    height: normalize(isLargeDevice ? 40 : 36),
     borderRadius: normalize(isLargeDevice ? 22 : 20),
     backgroundColor: '#00A550',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: width < 360 ? 8 : 10,
   },
 
   initials: {

@@ -35,7 +35,6 @@ try {
   console.warn('Expo file system not available');
 }
 
-// Items per page will be calculated dynamically - see state initialization below
 const ALL_COLUMNS = [
   'id', 'allocationId', 'loanNumber', 'segment', 'product', 'state', 'branch', 'location',
   'customerName', 'posInCr', 'emi', 'bkt', 'disp', 'contactability', 'residenceStatus',
@@ -100,13 +99,12 @@ const COLUMN_WIDTH = normalize(120);
 const ACTION_WIDTH = normalize(60);
 const ROW_HEIGHT = normalize(52);
 
-// Calculate dynamic items per page based on screen height
 const calculateItemsPerPage = () => {
   const TABLE_HEADER_HEIGHT = normalize(52);
   const ROW_HEIGHT = normalize(52);
   const PAGINATION_HEIGHT = normalize(60);
-  const CONTROLS_HEIGHT = normalize(200); // Search, stats bar, etc
-  const SAFE_AREA_PADDING = spacing(4); // Top and bottom padding
+  const CONTROLS_HEIGHT = normalize(200);
+  const SAFE_AREA_PADDING = spacing(4);
 
   const availableHeight = SCREEN_HEIGHT - TABLE_HEADER_HEIGHT - PAGINATION_HEIGHT - CONTROLS_HEIGHT - SAFE_AREA_PADDING;
   const itemsPerPage = Math.max(3, Math.floor(availableHeight / ROW_HEIGHT));
@@ -114,10 +112,6 @@ const calculateItemsPerPage = () => {
   return itemsPerPage;
 };
 
-/**
- * 🔧 UTILITY FUNCTION: Check if user has a specific role
- * Handles both 'FO' and 'ROLE_FO' formats
- */
 const hasRole = (userRoles, roleToCheck) => {
   if (!userRoles) return false;
   
@@ -130,24 +124,12 @@ const hasRole = (userRoles, roleToCheck) => {
   });
 };
 
-/**
- * 🔧 UTILITY FUNCTION: Check if user is admin
- */
 const isAdmin = (userRoles) => {
   return hasRole(userRoles, 'BANK_ADMIN') || hasRole(userRoles, 'VENDOR_ADMIN');
 };
 
-/**
- * 🔧 UTILITY FUNCTION: Get user's primary role
- */
-const getUserPrimaryRole = (userRoles) => {
-  if (!userRoles) return 'UNKNOWN';
-  
-  const rolesArray = Array.isArray(userRoles) ? userRoles : [userRoles];
-  if (rolesArray.length === 0) return 'UNKNOWN';
-  
-  const role = rolesArray[0].toUpperCase().replace('ROLE_', '');
-  return role;
+const isFO = (userRoles) => {
+  return hasRole(userRoles, 'FO');
 };
 
 const styles = StyleSheet.create({
@@ -162,10 +144,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing(2),
     paddingBottom: spacing(2.5),
   },
-
-  /* =========================
-     TOP CONTROLS
-  ========================== */
 
   topControls: {
     marginBottom: spacing(2.5),
@@ -188,8 +166,6 @@ const styles = StyleSheet.create({
     borderRadius: normalize(24),
     paddingHorizontal: spacing(1.75),
     minHeight: normalize(48),
-
-
   },
 
   searchInput: {
@@ -215,16 +191,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
 
-  buttonText: {
-    fontSize: normalize(13),
-    fontWeight: '600',
-    color: '#334155',
-  },
-
-  /* =========================
-     STATS BAR
-  ========================== */
-
   statsBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -245,84 +211,69 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
 
-  /* =========================
-     TABLE WRAPPER
-  ========================== */
-
   tableWrapper: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: normalize(22),
+    borderRadius: normalize(16),
     overflow: 'hidden',
-
+    borderWidth: normalize(0.5),
+    borderColor: 'rgba(15,23,42,0.08)',
   },
 
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#f1f5f9',
     borderBottomWidth: normalize(1),
-    borderBottomColor: 'rgba(15,23,42,0.06)',
-    minHeight: ROW_HEIGHT,
-    alignItems: 'center',
+    borderBottomColor: 'rgba(15,23,42,0.08)',
   },
 
   headerCell: {
     width: COLUMN_WIDTH,
     paddingHorizontal: spacing(1),
-    fontSize: normalize(11),
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    color: '#1e293b',
-    textAlign: 'center',
+    paddingVertical: spacing(1.5),
+    fontSize: normalize(12),
+    fontWeight: '600',
+    color: '#475569',
   },
 
   tableRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    height: ROW_HEIGHT,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: normalize(1),
+    borderBottomWidth: normalize(0.5),
     borderBottomColor: 'rgba(15,23,42,0.04)',
+    backgroundColor: '#FFFFFF',
   },
 
   tableCell: {
     width: COLUMN_WIDTH,
     paddingHorizontal: spacing(1),
-    fontSize: normalize(11),
-    fontWeight: '500',
-    color: '#475569',
-    textAlign: 'center',
+    paddingVertical: spacing(1),
+    height: ROW_HEIGHT,
+    justifyContent: 'center',
+    fontSize: normalize(13),
+    color: '#1e293b',
   },
 
   tableCellDate: {
-    color: '#7c3aed',
+    fontSize: normalize(11),
   },
-
-  tableCellCurrency: {
-    color: '#0891b2',
-    fontWeight: '600',
-  },
-
-  /* =========================
-     LOAN CELL (Interactive)
-  ========================== */
 
   loanNumberCell: {
     width: COLUMN_WIDTH,
+    paddingHorizontal: spacing(1),
+    paddingVertical: spacing(1),
     height: ROW_HEIGHT,
     justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
   },
 
   loanNumberCellActive: {
-    backgroundColor: 'rgba(37,99,235,0.08)',
+    backgroundColor: '#eff6ff',
   },
 
   loanNumberText: {
-    fontSize: normalize(11),
+    fontSize: normalize(13),
     fontWeight: '600',
     color: '#2563eb',
-    textAlign: 'center',
   },
 
   hoverIndicator: {
@@ -330,81 +281,81 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     bottom: 0,
-    width: normalize(3),
+    width: 2,
     backgroundColor: '#2563eb',
   },
 
-  /* =========================
-     ACTION CELL
-  ========================== */
-
   actionCell: {
     width: ACTION_WIDTH,
+    paddingHorizontal: spacing(1),
     height: ROW_HEIGHT,
     justifyContent: 'center',
     alignItems: 'center',
+    flexDirection: 'row',
+    columnGap: spacing(1),
   },
 
   actionButton: {
-    minHeight: normalize(40),
-    minWidth: normalize(40),
-    borderRadius: normalize(12),
+    width: normalize(32),
+    height: normalize(32),
+    borderRadius: normalize(8),
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#f1f5f9',
   },
-
-  /* =========================
-     PAGINATION
-  ========================== */
 
   pagination: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    paddingVertical: spacing(1.75),
-    paddingHorizontal: spacing(2),
-    borderTopWidth: normalize(1),
-    borderTopColor: 'rgba(15,23,42,0.06)',
+    paddingVertical: spacing(2),
+    paddingHorizontal: spacing(1.5),
+    borderTopWidth: normalize(0.5),
+    borderTopColor: 'rgba(15,23,42,0.08)',
     columnGap: spacing(1),
-    rowGap: spacing(1),
   },
 
   pageButton: {
-    minHeight: normalize(40),
     paddingHorizontal: spacing(1.75),
-    justifyContent: 'center',
-    alignItems: 'center',
+    paddingVertical: spacing(1),
+    borderRadius: normalize(8),
     backgroundColor: '#FFFFFF',
-    borderRadius: normalize(10),
     borderWidth: normalize(1),
-    borderColor: 'rgba(15,23,42,0.08)',
+    borderColor: 'rgba(15,23,42,0.1)',
   },
 
   pageButtonActive: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#dbeafe',
     borderColor: '#2563eb',
   },
 
   pageButtonText: {
-    fontSize: normalize(11),
+    fontSize: normalize(12),
     fontWeight: '500',
-    color: '#64748b',
+    color: '#475569',
   },
 
   pageButtonTextActive: {
-    color: '#FFFFFF',
+    color: '#2563eb',
     fontWeight: '600',
   },
 
-  /* =========================
-     STATES
-  ========================== */
-
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  errorMessage: {
+    flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#fee2e2',
+    borderRadius: normalize(12),
+    paddingHorizontal: spacing(2),
+    paddingVertical: spacing(2),
+    marginBottom: spacing(2),
+    columnGap: spacing(1),
+  },
+
+  errorText: {
+    flex: 1,
+    fontSize: normalize(13),
+    fontWeight: '500',
+    color: '#7f1d1d',
   },
 
   emptyState: {
@@ -414,61 +365,15 @@ const styles = StyleSheet.create({
   },
 
   emptyText: {
-    fontSize: normalize(15),
+    fontSize: normalize(16),
     fontWeight: '500',
     color: '#94a3b8',
   },
 
-  errorMessage: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF2F2',
-    borderLeftWidth: normalize(4),
-    borderLeftColor: '#DC2626',
-    paddingHorizontal: spacing(2),
-    paddingVertical: spacing(1.5),
-    borderRadius: normalize(12),
-    marginBottom: spacing(2),
-  },
-
-  errorText: {
+  loadingContainer: {
     flex: 1,
-    marginLeft: spacing(1),
-    fontSize: normalize(13),
-    fontWeight: '500',
-    color: '#991b1b',
-  },
-
-  refreshButton: {
-    position: 'absolute',
-    bottom: spacing(3),
-    right: spacing(3),
-    width: normalize(56),
-    height: normalize(56),
-    borderRadius: normalize(28),
-    backgroundColor: '#2563eb',
     justifyContent: 'center',
     alignItems: 'center',
-
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: normalize(10) },
-    shadowOpacity: 0.2,
-    shadowRadius: normalize(20),
-    elevation: 10,
-  },
-
-  roleBadge: {
-    paddingHorizontal: spacing(1.25),
-    paddingVertical: spacing(0.5),
-    backgroundColor: 'rgba(37,99,235,0.12)',
-    borderRadius: normalize(8),
-    alignSelf: 'flex-start',
-  },
-
-  roleBadgeText: {
-    fontSize: normalize(11),
-    fontWeight: '600',
-    color: '#1d4ed8',
   },
 });
 
@@ -476,220 +381,173 @@ const VisitPage = () => {
   const { user } = useAuth();
   const [data, setData] = useState([]);
   const [filteredData, setFilteredData] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
   const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [selectedCaseData, setSelectedCaseData] = useState(null);
   const [activeLoanNumber, setActiveLoanNumber] = useState(null);
-  const [itemsPerPage, setItemsPerPage] = useState(calculateItemsPerPage());
-
   const longPressTimersRef = useRef({});
 
-  // Listen to dimension changes and update items per page dynamically
-  useEffect(() => {
-    const subscription = Dimensions.addEventListener('change', () => {
-      const newItemsPerPage = calculateItemsPerPage();
-      setItemsPerPage(newItemsPerPage);
-      setCurrentPage(1); // Reset to first page when items per page changes
-    });
+  const itemsPerPage = useMemo(() => calculateItemsPerPage(), []);
 
-    return () => {
-      subscription?.remove();
-    };
-  }, []);
+  const validCurrentPage = Math.max(1, Math.min(currentPage, Math.ceil(filteredData?.length / itemsPerPage) || 1));
+  const totalPages = Math.ceil(filteredData?.length / itemsPerPage) || 1;
 
   const paginatedData = useMemo(() => {
-    const startIdx = (currentPage - 1) * itemsPerPage;
-    return filteredData.slice(startIdx, startIdx + itemsPerPage);
-  }, [filteredData, currentPage, itemsPerPage]);
+    const startIndex = (validCurrentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredData?.slice(startIndex, endIndex) || [];
+  }, [validCurrentPage, itemsPerPage, filteredData]);
 
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
-  const validCurrentPage = Math.min(currentPage, totalPages || 1);
-
-  useEffect(() => {
-    fetchDataByRole();
-  }, [user]);
-
-  useEffect(() => {
-    filterData();
-  }, [searchTerm, data]);
-
-  /**
-   * 🎯 FIXED: Proper role-based API endpoint selection
-   * - FO users: /my-visits (personal visits only)
-   * - BANK_ADMIN, VENDOR_ADMIN: /allocation/get-all (all visits)
-   */
+  // ✅ FIXED: Proper role-based API calls
+  // FO users → getMyVisits() | All other roles → getAllVisitLogs()
   const fetchDataByRole = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    
     try {
-      setLoading(true);
-      setError('');
-
+      console.log('🔄 Fetching visits for user:', user?.email);
+      console.log('👤 User roles:', user?.roles);
+      
       if (!visitLogService) {
         throw new Error('visitLogService is not available');
       }
 
-      // Extract user roles (handle both single role and array of roles)
-      const userRoles = user?.roles || user?.role;
-      
-      console.log('👤 User object:', user);
-      console.log('👤 User roles:', userRoles);
-      console.log('👤 User role type:', typeof userRoles);
-
-      if (!userRoles) {
-        throw new Error('User roles not available');
-      }
-
-      // Determine which API method to use based on user role
-      let apiMethod;
-      let methodName;
-      let endpoint;
-
-      // Check for FO role
-      if (hasRole(userRoles, 'FO')) {
-        apiMethod = visitLogService.getMyVisits;
-        methodName = 'getMyVisits';
-        endpoint = '/my-visits';
-        console.log(`\n✅ 👤 FO User detected - User: ${user?.fullName || user?.username}`);
-        console.log(`📍 Endpoint: GET ${endpoint}`);
-        console.log(`📝 Fetching personal visits only\n`);
-      }
-      // Check for admin roles
-      else if (isAdmin(userRoles)) {
-        apiMethod = visitLogService.getAllVisitLogs;
-        methodName = 'getAllVisitLogs';
-        endpoint = '/allocation/get-all';
-        const primaryRole = getUserPrimaryRole(userRoles);
-        console.log(`\n✅ 👨‍💼 Admin User detected - Role: ${primaryRole}, User: ${user?.fullName || user?.username}`);
-        console.log(`📍 Endpoint: GET ${endpoint}`);
-        console.log(`📝 Fetching all visits\n`);
-      }
-      // Unknown role - default to getMyVisits for safety
-      else {
-        const primaryRole = getUserPrimaryRole(userRoles);
-        console.warn(`\n⚠️ Unknown role: ${primaryRole} - defaulting to personal visits\n`);
-        apiMethod = visitLogService.getMyVisits;
-        methodName = 'getMyVisits';
-        endpoint = '/my-visits';
-      }
-
-      if (typeof apiMethod !== 'function') {
-        throw new Error(`${methodName} is not a function in visitLogService`);
-      }
-
-      console.log(`🔄 Calling API method: ${methodName}`);
-      const response = await apiMethod();
-
-      if (!response) {
-        throw new Error('No response from API');
-      }
-
       let visitLogs = [];
-      if (Array.isArray(response)) {
-        visitLogs = response;
-      } else if (response?.data && Array.isArray(response?.data)) {
-        visitLogs = response?.data;
-      } else {
-        console.warn('⚠️ Unexpected response format:', response);
-        visitLogs = [];
+
+      // ✅ FO: ROLE_FO - fetch ONLY their own visits
+      if (isFO(user?.roles)) {
+        console.log('👤 FO user detected (ROLE_FO) - calling getMyVisits()');
+        const response = await visitLogService.getMyVisits();
+        
+        if (Array.isArray(response)) {
+          visitLogs = response;
+        } else if (response?.data && Array.isArray(response.data)) {
+          visitLogs = response.data;
+        }
+      }
+      // ✅ ALL OTHER ROLES: BANK_ADMIN, VENDOR_ADMIN, etc. - fetch ALL visits
+      else {
+        console.log('📍 Non-FO user detected - calling getAllVisitLogs()');
+        const response = await visitLogService.getAllVisitLogs({ page: 0, size: 1000 });
+        
+        if (Array.isArray(response)) {
+          visitLogs = response;
+        } else if (response?.data && Array.isArray(response.data)) {
+          visitLogs = response.data;
+        }
       }
 
       if (!Array.isArray(visitLogs)) {
-        throw new Error('Response data is not an array');
+        console.warn('⚠️ Response is not an array:', visitLogs);
+        throw new Error('Invalid response format from API');
       }
 
       setData(visitLogs);
+      setFilteredData(visitLogs);
       setCurrentPage(1);
-      console.log(`✅ Successfully fetched ${visitLogs.length} visit logs`);
-    } catch (err) {
-      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to fetch visit logs';
-      setError(errorMessage);
       
-      console.error('❌ Fetch error:', err);
-      console.error('Error details:', {
+      console.log(`✅ Successfully loaded ${visitLogs.length} visits`);
+
+    } catch (err) {
+      console.error('❌ Detailed error:', {
         message: err?.message,
         status: err?.response?.status,
         statusText: err?.response?.statusText,
         data: err?.response?.data,
       });
 
-      // Show more detailed error for debugging
-      if (err?.response?.status === 403) {
-        console.error('❌ 403 Forbidden: User does not have permission to access this endpoint');
-      } else if (err?.response?.status === 401) {
-        console.error('❌ 401 Unauthorized: Please log in again');
-      } else if (err?.response?.status === 500) {
-        console.error('❌ 500 Server Error: Backend error occurred');
-      }
+      const errorMsg = err?.response?.data?.message 
+        || err?.message 
+        || 'Failed to fetch visit logs';
+      
+      setError(errorMsg);
+      setData([]);
+      setFilteredData([]);
+
     } finally {
       setLoading(false);
     }
   }, [user]);
 
-  const filterData = () => {
-    if (!searchTerm.trim()) {
+  // Fetch data when component mounts or user changes
+  useEffect(() => {
+    if (user && visitLogService) {
+      fetchDataByRole();
+    } else {
+      console.warn('⚠️ user or visitLogService not available');
+    }
+  }, [user, fetchDataByRole]);
+
+  // Filter data when search term or data changes
+  useEffect(() => {
+    if (searchTerm.trim() === '') {
       setFilteredData(data);
-      return;
+    } else {
+      const lowercaseSearch = searchTerm.toLowerCase();
+      const filtered = data?.filter((item) => {
+        return (
+          item?.loanNumber?.toLowerCase().includes(lowercaseSearch) ||
+          item?.customerName?.toLowerCase().includes(lowercaseSearch) ||
+          item?.segment?.toLowerCase().includes(lowercaseSearch) ||
+          item?.branch?.toLowerCase().includes(lowercaseSearch)
+        );
+      });
+      setFilteredData(filtered || []);
     }
-
-    const term = searchTerm.toLowerCase();
-    const filtered = data.filter(item => {
-      return Object.values(item).some(value =>
-        value?.toString().toLowerCase().includes(term)
-      );
-    });
-    setFilteredData(filtered);
     setCurrentPage(1);
-  };
+  }, [searchTerm, data]);
 
-  const formatCellValue = (value, columnKey) => {
-    if (!value && value !== 0) return '-';
+  const formatCellValue = useCallback((value, columnName) => {
+    if (value === null || value === undefined) return '-';
 
-    if (DATE_COLUMNS.includes(columnKey)) {
+    if (DATE_COLUMNS.includes(columnName)) {
+      if (!value) return '-';
       try {
-        return new Date(value).toLocaleDateString();
-      } catch {
-        return value;
+        return new Date(value).toLocaleString();
+      } catch (e) {
+        console.error(`Date formatting error for ${columnName}:`, e);
+        return String(value);
       }
     }
 
-    if (NUMERIC_COLUMNS.includes(columnKey)) {
+    if (NUMERIC_COLUMNS.includes(columnName)) {
       if (typeof value === 'number') {
-        return value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        if (columnName === 'amount') {
+          return `₹${value.toFixed(2)}`;
+        }
+        return Math.round(value).toString();
       }
-      return value;
+      return String(value);
     }
 
-    return String(value).substring(0, 50);
-  };
+    return String(value);
+  }, []);
 
-  const getBadgeStyle = (disposition) => {
+  const getBadgeStyle = useCallback((disp) => {
     const badgeStyles = {
-      'CONTD': { backgroundColor: '#fef3c7', borderRadius: 6 },
-      'PROMISE': { backgroundColor: '#d1fae5', borderRadius: 6 },
-      'PAID': { backgroundColor: '#cffafe', borderRadius: 6 },
-      'RESCHEDULED': { backgroundColor: '#f3e8ff', borderRadius: 6 },
-      'PAID_PARTIAL': { backgroundColor: '#fed7aa', borderRadius: 6 },
+      PAID: { backgroundColor: '#ecfdf5', borderRadius: normalize(8), paddingHorizontal: spacing(1.5), paddingVertical: spacing(0.75) },
+      RTP: { backgroundColor: '#fef3c7', borderRadius: normalize(8), paddingHorizontal: spacing(1.5), paddingVertical: spacing(0.75) },
+      NC_SKIP: { backgroundColor: '#fee2e2', borderRadius: normalize(8), paddingHorizontal: spacing(1.5), paddingVertical: spacing(0.75) },
     };
-    return badgeStyles[disposition] || { backgroundColor: '#e5e7eb', borderRadius: 6 };
-  };
+    return badgeStyles[disp] || { backgroundColor: '#eff6ff', borderRadius: normalize(8), paddingHorizontal: spacing(1.5), paddingVertical: spacing(0.75) };
+  }, []);
 
-  const getBadgeTextStyle = (disposition) => {
+  const getBadgeTextStyle = useCallback((disp) => {
     const textStyles = {
-      'CONTD': { color: '#92400e', fontSize: normalize(10), fontWeight: '600' },
-      'PROMISE': { color: '#065f46', fontSize: normalize(10), fontWeight: '600' },
-      'PAID': { color: '#0c4a6e', fontSize: normalize(10), fontWeight: '600' },
-      'RESCHEDULED': { color: '#581c87', fontSize: normalize(10), fontWeight: '600' },
-      'PAID_PARTIAL': { color: '#9a3412', fontSize: normalize(10), fontWeight: '600' },
+      PAID: { color: '#059669', fontSize: normalize(11), fontWeight: '600' },
+      RTP: { color: '#d97706', fontSize: normalize(11), fontWeight: '600' },
+      NC_SKIP: { color: '#dc2626', fontSize: normalize(11), fontWeight: '600' },
     };
-    return textStyles[disposition] || { color: '#374151', fontSize: normalize(10), fontWeight: '600' };
-  };
+    return textStyles[disp] || { color: '#0284c7', fontSize: normalize(11), fontWeight: '600' };
+  }, []);
 
-  const handleExport = async () => {
-    if (!XLSX || !FileSystem) {
-      Alert.alert('Export not available', 'Excel export is not available on this device');
+  const handleExport = useCallback(async () => {
+    if (!XLSX || !FileSystem || !Sharing) {
+      Alert.alert('Export', 'Export functionality is not available on this device');
       return;
     }
 
@@ -697,30 +555,32 @@ const VisitPage = () => {
     try {
       const ws = XLSX.utils.json_to_sheet(filteredData);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Visits');
-      const wbout = XLSX.write(wb, { type: 'binary', bookType: 'xlsx' });
+      XLSX.utils.book_append_sheet(wb, ws, 'VisitLogs');
 
-      const filePath = FileSystem.documentDirectory + `visits_${Date.now()}.xlsx`;
-      await FileSystem.writeAsStringAsync(filePath, wbout, { encoding: 'binary' });
+      const wbout = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
+      const uri = `${FileSystem.documentDirectory}VisitLogs_${Date.now()}.xlsx`;
 
-      if (Sharing) {
-        await Sharing.shareAsync(filePath);
-      }
+      await FileSystem.writeAsStringAsync(uri, wbout, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      await Sharing.shareAsync(uri, {
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        dialogTitle: 'Share Visit Logs',
+      });
     } catch (err) {
-      Alert.alert('Export Failed', err.message);
+      console.error('Export error:', err);
+      Alert.alert('Export Failed', err.message || 'Failed to export data');
     } finally {
       setExporting(false);
     }
-  };
+  }, [filteredData]);
 
   const handleLoanNumberPressIn = (item, rowIndex) => {
-    setActiveLoanNumber(rowIndex); // Store index instead of loan number
-
     longPressTimersRef.current[rowIndex] = setTimeout(() => {
       setSelectedCaseData(item);
       setDetailModalVisible(true);
-      delete longPressTimersRef.current[rowIndex];
-    }, 300);
+    }, 500);
   };
 
   const handleLoanNumberPressOut = (rowIndex) => {
@@ -801,10 +661,6 @@ const VisitPage = () => {
             cellStyle = [styles.tableCell, styles.tableCellDate];
           }
 
-          if (NUMERIC_COLUMNS.includes(col)) {
-            cellStyle = [styles.tableCell, styles.tableCellCurrency];
-          }
-
           return (
             <Text key={`cell-${idx}`} style={cellStyle} numberOfLines={2}>
               {cellValue}
@@ -812,13 +668,19 @@ const VisitPage = () => {
           );
         })}
         <View style={styles.actionCell}>
-          <TouchableOpacity style={styles.actionButton}>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            onPress={() => {
+              setSelectedCaseData(item);
+              setDetailModalVisible(true);
+            }}
+          >
             <Icon name="eye" size={12} color="#2563eb" />
           </TouchableOpacity>
         </View>
       </View>
     );
-  }, [activeLoanNumber]);
+  }, [activeLoanNumber, formatCellValue, getBadgeStyle, getBadgeTextStyle]);
 
   return (
     <View style={styles.container}>
@@ -829,8 +691,6 @@ const VisitPage = () => {
             <Text style={styles.errorText}>{error || 'Unknown error'}</Text>
           </View>
         ) : null}
-
-
 
         <View style={styles.topControls}>
           <View style={styles.controls}>
