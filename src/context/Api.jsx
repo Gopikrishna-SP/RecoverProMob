@@ -150,6 +150,20 @@ export const fieldExecutiveService = {
     
     return apiClient.get(`/fe/cases/${loanNumber.trim()}/addresses`);
   },
+
+  /**
+   * GET /api/allocations/{loanNumber}
+   * Get allocation by loan number - includes allocation_id needed for SubmitVisitModal
+   * 
+   * @param {string} loanNumber - The loan number (required)
+   * @returns {Promise<Allocation>}
+   */
+  getAddressesWithAllocationId: (loanNumber) => {
+    if (!loanNumber || typeof loanNumber !== 'string' || loanNumber.trim().length === 0) {
+      return Promise.reject(new Error('Loan number is required and must be a non-empty string'));
+    }
+    return allocationService.getByLoanNumber(loanNumber.trim());
+  },
 };
 
 // ============================================================================

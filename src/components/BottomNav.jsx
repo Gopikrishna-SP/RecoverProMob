@@ -39,11 +39,11 @@ export default function BottomNav({ currentPage, onPageChange }) {
 
   // ✅ Define all available navigation items
   const allNavItems = [
-    { id: 'Profile', label: 'Profile', icon: 'account-outline' },
     { id: 'Loans', label: 'Loan', icon: 'currency-inr' },
     { id: 'Dashboard', label: 'Dashboard', icon: 'view-grid-outline' },
     { id: 'VisitLog', label: 'Visit', icon: 'chart-bar' },
     { id: 'Allocation', label: 'Case', icon: 'folder-outline' },
+    { id: 'Profile', label: 'Profile', icon: 'account-outline' },
   ];
 
   // ✅ Filter navigation items based on user role

@@ -10,10 +10,11 @@ import {
   Dimensions,
   ActivityIndicator,
   Alert,
+  Image,
+  Linking,
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuth } from '../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 const guidelineBaseWidth = 375;
@@ -41,17 +42,6 @@ const spacing = {
   xxl: normalize(32),
 };
 
-const shadows = {
-  elevation1: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-};
-
-// Date and numeric column definitions
 const DATE_COLUMNS = [
   'visitDate',
   'ptpDate',
@@ -74,47 +64,6 @@ const NUMERIC_COLUMNS = [
   'amount',
 ];
 
-const COLUMN_HEADERS = {
-  id: 'ID',
-  allocationId: 'Allocation ID',
-  loanNumber: 'Loan #',
-  segment: 'Segment',
-  product: 'Product',
-  state: 'State',
-  branch: 'Branch',
-  location: 'Location',
-  customerName: 'Customer',
-  posInCr: 'POS (Cr)',
-  emi: 'EMI',
-  bkt: 'Bucket',
-  visitDate: 'Visit Date',
-  disp: 'Disposition',
-  contactability: 'Contactability',
-  residenceStatus: 'Residence',
-  classificationCode: 'Classification',
-  officeStatus: 'Office Status',
-  reasonForDefault: 'Default Reason',
-  projection: 'Projection',
-  customerProfile: 'Profile',
-  amount: 'Amount',
-  ptpDate: 'PTP Date',
-  fieldUpdateFeedback: 'Feedback',
-  visitImagePath: 'Image Path',
-  latitude: 'Latitude',
-  longitude: 'Longitude',
-  gpsAccuracy: 'GPS Accuracy',
-  gpsCapturedAt: 'GPS Captured',
-  gpsAddress: 'GPS Address',
-  collectionStatus: 'Collection',
-  approvedBy: 'Approved By',
-  approvedAt: 'Approved At',
-  rejectionReason: 'Rejection',
-  userId: 'User ID',
-  createdBy: 'Created By',
-  createdDate: 'Created Date',
-};
-
-// Helper function to format cell values
 const formatCellValue = (value, columnName) => {
   if (value === null || value === undefined) return '-';
 
@@ -138,18 +87,39 @@ const formatCellValue = (value, columnName) => {
   return String(value);
 };
 
+const getImageUri = (data) => {
+  if (data?.signedImageUrl) {
+    console.log('Using signedImageUrl for image display');
+    return data.signedImageUrl;
+  }
+  
+  if (data?.visitImagePath) {
+    console.log('Using visitImagePath as fallback');
+    return data.visitImagePath;
+  }
+  
+  return null;
+};
+
+const hasImage = (data) => {
+  return !!(data?.signedImageUrl || data?.visitImagePath);
+};
+
 export default function VisitDetailModal({ visible, data, onClose }) {
   const insets = useSafeAreaInsets();
-  const { apiClient } = useAuth();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
-    if (visible && data?.loanNumber) {
-      // Data is already passed, no need to fetch
-      setError(null);
+    if (visible) {
+      setImageError(false);
+      console.log('VisitDetailModal opened - Image data:', {
+        hasSignedUrl: !!data?.signedImageUrl,
+        hasVisitImagePath: !!data?.visitImagePath,
+        imageUri: getImageUri(data),
+      });
     }
-  }, [visible, data?.loanNumber]);
+  }, [visible]);
 
   if (!visible || !data) return null;
 
@@ -158,6 +128,8 @@ export default function VisitDetailModal({ visible, data, onClose }) {
       PAID: { color: '#059669', bg: '#ecfdf5', icon: 'check-circle' },
       RTP: { color: '#d97706', bg: '#fef3c7', icon: 'alert-circle' },
       NC_SKIP: { color: '#dc2626', bg: '#fee2e2', icon: 'clock' },
+      PTP: { color: '#0284c7', bg: '#dbeafe', icon: 'calendar-check' },
+      FOLLOW_UP: { color: '#9333ea', bg: '#faf5ff', icon: 'clock-outline' },
     };
     return configs[disp] || { color: '#0284c7', bg: '#eff6ff', icon: 'info' };
   };
@@ -175,339 +147,283 @@ export default function VisitDetailModal({ visible, data, onClose }) {
     >
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        {/* Header */}
         <View style={styles.header}>
-
-          <Text style={styles.headerTitle}>Visit Details</Text>
+          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <Icon name="chevron-left" size={normalize(24)} color={colors.primary} />
+          </TouchableOpacity>
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <Text style={styles.headerTitle}>Visit Details</Text>
+            <Text style={styles.headerSubtitle}>Loan #{data?.loanNumber || 'N/A'}</Text>
+          </View>
           <View style={{ width: normalize(40) }} />
         </View>
 
-        {/* Content */}
-        {loading ? (
-          <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Loading visit details...</Text>
-          </View>
-        ) : error ? (
-          <View style={styles.centerContainer}>
-            <Icon name="alert-circle" size={normalize(48)} color={colors.error} />
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : (
-          <ScrollView
-            style={styles.scrollView}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
-          >
-            {/* Identity Card */}
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <View style={styles.titleGroup}>
-                  <Text style={styles.cardTitle}>{data.customerName || 'N/A'}</Text>
-                  <Text style={styles.cardSubtitle}>Loan # {data.loanNumber || 'N/A'}</Text>
-                </View>
-                <View style={[styles.statusBadge, { backgroundColor: dispositionConfig.bg }]}>
-                  <Icon
-                    name={dispositionConfig.icon}
-                    size={normalize(14)}
-                    color={dispositionConfig.color}
-                  />
-                  <Text style={[styles.statusBadgeText, { color: dispositionConfig.color }]}>
-                    {data.disp || 'N/A'}
-                  </Text>
-                </View>
+        <ScrollView
+          style={styles.scrollView}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <View style={styles.titleGroup}>
+                <Text style={styles.cardTitle}>{data.customerName || 'N/A'}</Text>
+                <Text style={styles.cardSubtitle}>Loan # {data.loanNumber || 'N/A'}</Text>
+              </View>
+              <View style={[styles.statusBadge, { backgroundColor: dispositionConfig.bg }]}>
+                <Icon
+                  name={dispositionConfig.icon}
+                  size={normalize(14)}
+                  color={dispositionConfig.color}
+                />
+                <Text style={[styles.statusBadgeText, { color: dispositionConfig.color }]}>
+                  {data.disp || 'N/A'}
+                </Text>
               </View>
             </View>
-
-            {/* Loan & Visit Summary Section */}
-            {(data.amount || data.emi || data.visitDate) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>Visit Summary</Text>
-                </View>
-                <View style={styles.card}>
-                  {data.amount && (
-                    <>
-                      <DetailRow
-                        icon="currency-inr"
-                        label="Loan Amount"
-                        value={`₹${data.amount}`}
-                      />
-                      <Divider />
-                    </>
-                  )}
-                  {data.emi && (
-                    <>
-                      <DetailRow icon="cash" label="EMI" value={`₹${data.emi}`} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.visitDate && (
-                    <DetailRow
-                      icon="calendar"
-                      label="Visit Date"
-                      value={formatCellValue(data.visitDate, 'visitDate')}
-                    />
-                  )}
-                </View>
-              </>
-            )}
-
-            {/* Contact Information Section */}
-            {(data.customerName || data.phone) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>Contact Information</Text>
-                </View>
-                <View style={styles.card}>
-                  {data.customerName && (
-                    <>
-                      <DetailRow icon="account" label="Customer" value={data.customerName} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.phone && (
-                    <DetailRow icon="phone" label="Phone" value={data.phone} />
-                  )}
-                </View>
-              </>
-            )}
-
-            {/* Location Section */}
-            {(data.state || data.branch || data.location || data.gpsAddress) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>Location Information</Text>
-                </View>
-                <View style={styles.card}>
-                  {data.state && (
-                    <>
-                      <DetailRow icon="map-marker" label="State" value={data.state} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.branch && (
-                    <>
-                      <DetailRow icon="office-building" label="Branch" value={data.branch} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.location && (
-                    <>
-                      <DetailRow icon="location-on" label="Location" value={data.location} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.gpsAddress && (
-                    <DetailRow icon="gps-fixed" label="GPS Address" value={data.gpsAddress} />
-                  )}
-                </View>
-              </>
-            )}
-
-            {/* Visit Status Section */}
-            {(data.disp || data.contactability || data.residenceStatus || data.collectionStatus) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>Visit Status</Text>
-                </View>
-                <View style={styles.card}>
-                  {data.disp && (
-                    <>
-                      <DetailRow icon="flag" label="Disposition" value={data.disp} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.contactability && (
-                    <>
-                      <DetailRow
-                        icon="phone-check"
-                        label="Contactability"
-                        value={data.contactability}
-                      />
-                      <Divider />
-                    </>
-                  )}
-                  {data.residenceStatus && (
-                    <>
-                      <DetailRow icon="home" label="Residence Status" value={data.residenceStatus} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.collectionStatus && (
-                    <DetailRow
-                      icon="check-circle"
-                      label="Collection Status"
-                      value={data.collectionStatus}
-                    />
-                  )}
-                </View>
-              </>
-            )}
-
-            {/* Classification Section */}
-            {(data.segment || data.product || data.classificationCode || data.projection) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>Classification</Text>
-                </View>
-                <View style={styles.card}>
-                  {data.segment && (
-                    <>
-                      <DetailRow icon="tag" label="Segment" value={data.segment} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.product && (
-                    <>
-                      <DetailRow icon="package" label="Product" value={data.product} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.classificationCode && (
-                    <>
-                      <DetailRow
-                        icon="label"
-                        label="Classification"
-                        value={data.classificationCode}
-                      />
-                      <Divider />
-                    </>
-                  )}
-                  {data.projection && (
-                    <DetailRow icon="trending-up" label="Projection" value={data.projection} />
-                  )}
-                </View>
-              </>
-            )}
-
-            {/* GPS Data Section */}
-            {(data.latitude || data.longitude || data.gpsAccuracy || data.gpsCapturedAt) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>GPS Data</Text>
-                </View>
-                <View style={styles.card}>
-                  {data.latitude && (
-                    <>
-                      <DetailRow icon="latitude" label="Latitude" value={`${data.latitude}`} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.longitude && (
-                    <>
-                      <DetailRow icon="longitude" label="Longitude" value={`${data.longitude}`} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.gpsAccuracy && (
-                    <>
-                      <DetailRow
-                        icon="target"
-                        label="GPS Accuracy"
-                        value={`${data.gpsAccuracy}m`}
-                      />
-                      <Divider />
-                    </>
-                  )}
-                  {data.gpsCapturedAt && (
-                    <DetailRow
-                      icon="clock"
-                      label="GPS Captured At"
-                      value={formatCellValue(data.gpsCapturedAt, 'gpsCapturedAt')}
-                    />
-                  )}
-                </View>
-              </>
-            )}
-
-            {/* Additional Information Section */}
-            {(data.reasonForDefault || data.officeStatus || data.customerProfile || data.ptpDate) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>Additional Information</Text>
-                </View>
-                <View style={styles.card}>
-                  {data.reasonForDefault && (
-                    <>
-                      <DetailRow
-                        icon="alert-circle"
-                        label="Reason for Default"
-                        value={data.reasonForDefault}
-                      />
-                      <Divider />
-                    </>
-                  )}
-                  {data.officeStatus && (
-                    <>
-                      <DetailRow icon="building" label="Office Status" value={data.officeStatus} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.customerProfile && (
-                    <>
-                      <DetailRow
-                        icon="account-circle"
-                        label="Customer Profile"
-                        value={data.customerProfile}
-                      />
-                      <Divider />
-                    </>
-                  )}
-                  {data.ptpDate && (
-                    <DetailRow
-                      icon="calendar-check"
-                      label="PTP Date"
-                      value={formatCellValue(data.ptpDate, 'ptpDate')}
-                    />
-                  )}
-                </View>
-              </>
-            )}
-
-            {/* Approval Information Section */}
-            {(data.approvedBy || data.approvedAt) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>Approval Information</Text>
-                </View>
-                <View style={styles.card}>
-                  {data.approvedBy && (
-                    <>
-                      <DetailRow icon="check" label="Approved By" value={data.approvedBy} />
-                      <Divider />
-                    </>
-                  )}
-                  {data.approvedAt && (
-                    <DetailRow
-                      icon="calendar-clock"
-                      label="Approved At"
-                      value={formatCellValue(data.approvedAt, 'approvedAt')}
-                    />
-                  )}
-                </View>
-              </>
-            )}
-
-            <View style={{ height: spacing.xxl }} />
-          </ScrollView>
-        )}
-
-        {/* Footer */}
-        {!loading && (
-          <View style={styles.footer}>
-            <TouchableOpacity
-              style={[styles.button, styles.buttonPrimary]}
-              onPress={onClose}
-              activeOpacity={0.75}
-            >
-              <Icon name="check-circle" size={normalize(18)} color={colors.surface} />
-              <Text style={[styles.buttonText, { color: colors.surface, marginLeft: spacing.sm }]}>
-                Done
-              </Text>
-            </TouchableOpacity>
           </View>
-        )}
+
+          {hasImage(data) && (
+            <>
+              <View style={styles.sectionLabel}>
+                <Text style={styles.sectionTitle}>📸 Visit Photo</Text>
+              </View>
+              <View style={styles.card}>
+                <View style={styles.imageContainer}>
+                  {imageLoading && (
+                    <View style={styles.imageLoadingOverlay}>
+                      <ActivityIndicator size="large" color={colors.primary} />
+                    </View>
+                  )}
+                  
+                  {!imageError ? (
+                    <Image
+                      source={{ uri: getImageUri(data) }}
+                      style={styles.visitImage}
+                      onLoadStart={() => {
+                        setImageLoading(true);
+                        console.log('Image loading started:', getImageUri(data));
+                      }}
+                      onLoadEnd={() => {
+                        setImageLoading(false);
+                        console.log('Image loaded successfully');
+                      }}
+                      onError={(error) => {
+                        setImageError(true);
+                        setImageLoading(false);
+                        console.error('Image load error:', error, 'URI:', getImageUri(data));
+                      }}
+                    />
+                  ) : (
+                    <View style={styles.imageError}>
+                      <Icon name="image-broken" size={normalize(48)} color={colors.error} />
+                      <Text style={styles.imageErrorText}>Unable to load image</Text>
+                      <Text style={styles.imageErrorSubText}>
+                        {data.signedImageUrl 
+                          ? 'Signed URL may have expired' 
+                          : 'Image URL not available'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.imageActionsContainer}>
+                  <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => {
+                      const imageUri = getImageUri(data);
+                      if (imageUri) {
+                        Linking.openURL(imageUri).catch((err) => {
+                          console.error('Error opening image URL:', err);
+                          Alert.alert('Error', 'Unable to open image URL');
+                        });
+                      }
+                    }}
+                  >
+                    <Icon name="open-in-new" size={normalize(18)} color={colors.primary} />
+                    <Text style={styles.actionButtonText}>Open in Browser</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </>
+          )}
+
+          {(data.amount || data.emi || data.visitDate) && (
+            <>
+              <View style={styles.sectionLabel}>
+                <Text style={styles.sectionTitle}>Visit Summary</Text>
+              </View>
+              <View style={styles.card}>
+                {data.amount && (
+                  <>
+                    <DetailRow
+                      icon="currency-inr"
+                      label="Loan Amount"
+                      value={`₹${data.amount}`}
+                    />
+                    <Divider />
+                  </>
+                )}
+                {data.emi && (
+                  <>
+                    <DetailRow icon="cash" label="EMI" value={`₹${data.emi}`} />
+                    <Divider />
+                  </>
+                )}
+                {data.visitDate && (
+                  <DetailRow
+                    icon="calendar"
+                    label="Visit Date"
+                    value={formatCellValue(data.visitDate, 'visitDate')}
+                  />
+                )}
+              </View>
+            </>
+          )}
+
+          {(data.customerName || data.phone) && (
+            <>
+              <View style={styles.sectionLabel}>
+                <Text style={styles.sectionTitle}>Contact Information</Text>
+              </View>
+              <View style={styles.card}>
+                {data.customerName && (
+                  <>
+                    <DetailRow icon="account" label="Customer" value={data.customerName} />
+                    <Divider />
+                  </>
+                )}
+                {data.phone && (
+                  <DetailRow icon="phone" label="Phone" value={data.phone} />
+                )}
+              </View>
+            </>
+          )}
+
+          {(data.loanNumber || data.segment || data.product) && (
+            <>
+              <View style={styles.sectionLabel}>
+                <Text style={styles.sectionTitle}>Loan Information</Text>
+              </View>
+              <View style={styles.card}>
+                {data.loanNumber && (
+                  <>
+                    <DetailRow icon="numeric" label="Loan Number" value={data.loanNumber} />
+                    <Divider />
+                  </>
+                )}
+                {data.segment && (
+                  <>
+                    <DetailRow icon="folder" label="Segment" value={data.segment} />
+                    <Divider />
+                  </>
+                )}
+                {data.product && (
+                  <DetailRow icon="package-variant" label="Product" value={data.product} />
+                )}
+              </View>
+            </>
+          )}
+
+          {(data.latitude || data.longitude || data.gpsAddress) && (
+            <>
+              <View style={styles.sectionLabel}>
+                <Text style={styles.sectionTitle}>📍 Location Data</Text>
+              </View>
+              <View style={styles.card}>
+                {data.latitude && data.longitude && (
+                  <>
+                    <DetailRow
+                      icon="map-marker"
+                      label="Coordinates"
+                      value={`${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)}`}
+                    />
+                    <Divider />
+                  </>
+                )}
+                {data.gpsAccuracy && (
+                  <>
+                    <DetailRow
+                      icon="target"
+                      label="GPS Accuracy"
+                      value={`${data.gpsAccuracy.toFixed(2)}m`}
+                    />
+                    <Divider />
+                  </>
+                )}
+                {data.gpsAddress && (
+                  <DetailRow icon="home" label="Address" value={data.gpsAddress} />
+                )}
+              </View>
+            </>
+          )}
+
+          {(data.collectionStatus || data.amount) && (
+            <>
+              <View style={styles.sectionLabel}>
+                <Text style={styles.sectionTitle}>💰 Collection Details</Text>
+              </View>
+              <View style={styles.card}>
+                {data.collectionStatus && (
+                  <>
+                    <DetailRow icon="cash-check" label="Collection Status" value={data.collectionStatus} />
+                    <Divider />
+                  </>
+                )}
+                {data.amount && (
+                  <>
+                    <DetailRow icon="currency-inr" label="Amount" value={`₹${data.amount}`} />
+                    <Divider />
+                  </>
+                )}
+                {data.ptpDate && (
+                  <DetailRow
+                    icon="calendar"
+                    label="PTP Date"
+                    value={formatCellValue(data.ptpDate, 'ptpDate')}
+                  />
+                )}
+              </View>
+            </>
+          )}
+
+          {(data.approvedBy || data.approvedAt || data.depositedAt) && (
+            <>
+              <View style={styles.sectionLabel}>
+                <Text style={styles.sectionTitle}>✓ Approval Information</Text>
+              </View>
+              <View style={styles.card}>
+                {data.approvedBy && (
+                  <>
+                    <DetailRow icon="check" label="Approved By" value={data.approvedBy} />
+                    <Divider />
+                  </>
+                )}
+                {data.approvedAt && (
+                  <DetailRow
+                    icon="calendar-clock"
+                    label="Approved At"
+                    value={formatCellValue(data.approvedAt, 'approvedAt')}
+                  />
+                )}
+              </View>
+            </>
+          )}
+
+          <View style={{ height: spacing.xxl }} />
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={[styles.button, styles.buttonPrimary]}
+            onPress={onClose}
+            activeOpacity={0.75}
+          >
+            <Icon name="close" size={normalize(18)} color={colors.surface} />
+            <Text style={[styles.buttonText, { color: colors.surface, marginLeft: spacing.sm }]}>
+              Close
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </Modal>
   );
@@ -534,6 +450,7 @@ function Divider() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -542,6 +459,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   closeButton: {
     width: normalize(40),
@@ -554,8 +473,12 @@ const styles = StyleSheet.create({
     fontSize: normalize(18),
     fontWeight: '700',
     color: colors.textPrimary,
-    flex: 1,
-    textAlign: 'center',
+  },
+  headerSubtitle: {
+    fontSize: normalize(12),
+    color: colors.textTertiary,
+    marginTop: normalize(2),
+    fontWeight: '500',
   },
   scrollView: {
     flex: 1,
@@ -572,7 +495,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    ...shadows.elevation1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -679,22 +606,69 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.3,
   },
-  centerContainer: {
+  imageContainer: {
+    width: '100%',
+    height: normalize(300),
+    borderRadius: normalize(10),
+    overflow: 'hidden',
+    backgroundColor: colors.background,
+    marginBottom: spacing.lg,
+    position: 'relative',
+  },
+  visitImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  imageLoadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    zIndex: 1,
+  },
+  imageError: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: spacing.md,
+    backgroundColor: colors.background,
   },
-  loadingText: {
-    fontSize: normalize(14),
-    fontWeight: '500',
-    color: colors.textTertiary,
-  },
-  errorText: {
-    fontSize: normalize(14),
-    fontWeight: '600',
+  imageErrorText: {
+    marginTop: spacing.md,
+    fontSize: normalize(12),
     color: colors.error,
-    textAlign: 'center',
-    paddingHorizontal: spacing.lg,
+    fontWeight: '500',
+  },
+  imageErrorSubText: {
+    marginTop: spacing.xs,
+    fontSize: normalize(10),
+    color: colors.textTertiary,
+    fontWeight: '400',
+  },
+  imageActionsContainer: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.md,
+    borderRadius: normalize(8),
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: 'rgba(37, 99, 235, 0.05)',
+    gap: spacing.sm,
+  },
+  actionButtonText: {
+    fontSize: normalize(12),
+    fontWeight: '600',
+    color: colors.primary,
   },
 });

@@ -114,10 +114,8 @@ const calculateItemsPerPage = () => {
 
 const hasRole = (userRoles, roleToCheck) => {
   if (!userRoles) return false;
-  
   const rolesArray = Array.isArray(userRoles) ? userRoles : [userRoles];
   const normalizedRoleToCheck = roleToCheck.toUpperCase();
-  
   return rolesArray.some(role => {
     const normalizedRole = role.toUpperCase().replace('ROLE_', '');
     return normalizedRole === normalizedRoleToCheck;
@@ -249,8 +247,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing(1),
     height: ROW_HEIGHT,
     justifyContent: 'center',
-    fontSize: normalize(13),
-    color: '#1e293b',
   },
 
   tableCellDate: {
@@ -263,11 +259,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing(1),
     height: ROW_HEIGHT,
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    alignItems: 'flex-start',
   },
 
   loanNumberCellActive: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.05)',
   },
 
   loanNumberText: {
@@ -277,85 +273,80 @@ const styles = StyleSheet.create({
   },
 
   hoverIndicator: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 2,
+    width: '100%',
+    height: normalize(2),
     backgroundColor: '#2563eb',
+    marginTop: spacing(0.5),
+  },
+
+  viewImageButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(0.5),
+    paddingHorizontal: spacing(1.5),
+    paddingVertical: spacing(0.75),
+    backgroundColor: '#059669',
+    borderRadius: normalize(6),
+    justifyContent: 'center',
+  },
+
+  viewImageButtonText: {
+    fontSize: normalize(11),
+    fontWeight: '600',
+    color: '#ffffff',
   },
 
   actionCell: {
     width: ACTION_WIDTH,
-    paddingHorizontal: spacing(1),
     height: ROW_HEIGHT,
     justifyContent: 'center',
     alignItems: 'center',
-    flexDirection: 'row',
-    columnGap: spacing(1),
   },
 
   actionButton: {
     width: normalize(32),
     height: normalize(32),
-    borderRadius: normalize(8),
+    borderRadius: normalize(6),
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#f0f9ff',
   },
 
   pagination: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: spacing(1),
     paddingVertical: spacing(2),
-    paddingHorizontal: spacing(1.5),
     borderTopWidth: normalize(0.5),
     borderTopColor: 'rgba(15,23,42,0.08)',
-    columnGap: spacing(1),
   },
 
   pageButton: {
-    paddingHorizontal: spacing(1.75),
-    paddingVertical: spacing(1),
+    paddingHorizontal: spacing(1.5),
+    paddingVertical: spacing(0.75),
     borderRadius: normalize(8),
-    backgroundColor: '#FFFFFF',
-    borderWidth: normalize(1),
-    borderColor: 'rgba(15,23,42,0.1)',
+    backgroundColor: '#f1f5f9',
   },
 
   pageButtonActive: {
-    backgroundColor: '#dbeafe',
-    borderColor: '#2563eb',
+    backgroundColor: '#e0e7ff',
   },
 
   pageButtonText: {
     fontSize: normalize(12),
-    fontWeight: '500',
-    color: '#475569',
+    fontWeight: '600',
+    color: '#64748b',
   },
 
   pageButtonTextActive: {
     color: '#2563eb',
-    fontWeight: '600',
   },
 
-  errorMessage: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fee2e2',
-    borderRadius: normalize(12),
-    paddingHorizontal: spacing(2),
-    paddingVertical: spacing(2),
-    marginBottom: spacing(2),
-    columnGap: spacing(1),
-  },
-
-  errorText: {
+  loadingContainer: {
     flex: 1,
-    fontSize: normalize(13),
-    fontWeight: '500',
-    color: '#7f1d1d',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   emptyState: {
@@ -365,45 +356,86 @@ const styles = StyleSheet.create({
   },
 
   emptyText: {
-    fontSize: normalize(16),
+    fontSize: normalize(14),
     fontWeight: '500',
-    color: '#94a3b8',
+    color: '#9ca3af',
   },
 
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  errorMessage: {
+    flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#fee2e2',
+    borderRadius: normalize(8),
+    paddingHorizontal: spacing(2),
+    paddingVertical: spacing(1.5),
+    marginBottom: spacing(2),
+    columnGap: spacing(1),
+  },
+
+  errorText: {
+    fontSize: normalize(12),
+    fontWeight: '500',
+    color: '#dc2626',
+    flex: 1,
+  },
+
+  roleIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0f9ff',
+    borderRadius: normalize(8),
+    paddingHorizontal: spacing(1.5),
+    paddingVertical: spacing(1),
+    marginBottom: spacing(1.5),
+    columnGap: spacing(1),
+  },
+
+  roleText: {
+    fontSize: normalize(12),
+    fontWeight: '600',
+    color: '#2563eb',
   },
 });
 
-const VisitPage = () => {
-  const { user } = useAuth();
+export default function VisitPage() {
+  const { apiClient, user } = useAuth();
   const [data, setData] = useState([]);
   const [filteredData, setFilteredData] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [selectedCaseData, setSelectedCaseData] = useState(null);
-  const [activeLoanNumber, setActiveLoanNumber] = useState(null);
   const longPressTimersRef = useRef({});
+  const [activeLoanNumber, setActiveLoanNumber] = useState(null);
 
   const itemsPerPage = useMemo(() => calculateItemsPerPage(), []);
 
-  const validCurrentPage = Math.max(1, Math.min(currentPage, Math.ceil(filteredData?.length / itemsPerPage) || 1));
-  const totalPages = Math.ceil(filteredData?.length / itemsPerPage) || 1;
+  const userRoles = user?.roles || [];
+  const userIsFO = isFO(userRoles);
 
+  const displayedFilteredData = useMemo(() => {
+    if (!filteredData || !Array.isArray(filteredData)) return [];
+    
+    return filteredData.filter(item =>
+      (item?.loanNumber?.toString().toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (item?.customerName?.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (item?.segment?.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (item?.product?.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+  }, [filteredData, searchTerm]);
+
+  const totalPages = Math.ceil(displayedFilteredData.length / itemsPerPage) || 1;
+  const validCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
   const paginatedData = useMemo(() => {
     const startIndex = (validCurrentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    return filteredData?.slice(startIndex, endIndex) || [];
-  }, [validCurrentPage, itemsPerPage, filteredData]);
+    return displayedFilteredData.slice(startIndex, startIndex + itemsPerPage);
+  }, [displayedFilteredData, validCurrentPage, itemsPerPage]);
 
   // ✅ FIXED: Proper role-based API calls
-  // FO users → getMyVisits() | All other roles → getAllVisitLogs()
+  // FO users → getMyVisits() | All other roles → use apiClient.get('/visit-logs?page=0&size=100')
   const fetchDataByRole = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -412,14 +444,14 @@ const VisitPage = () => {
       console.log('🔄 Fetching visits for user:', user?.email);
       console.log('👤 User roles:', user?.roles);
       
-      if (!visitLogService) {
-        throw new Error('visitLogService is not available');
+      if (!apiClient) {
+        throw new Error('apiClient is not available');
       }
 
       let visitLogs = [];
 
       // ✅ FO: ROLE_FO - fetch ONLY their own visits
-      if (isFO(user?.roles)) {
+      if (userIsFO) {
         console.log('👤 FO user detected (ROLE_FO) - calling getMyVisits()');
         const response = await visitLogService.getMyVisits();
         
@@ -431,13 +463,14 @@ const VisitPage = () => {
       }
       // ✅ ALL OTHER ROLES: BANK_ADMIN, VENDOR_ADMIN, etc. - fetch ALL visits
       else {
-        console.log('📍 Non-FO user detected - calling getAllVisitLogs()');
-        const response = await visitLogService.getAllVisitLogs({ page: 0, size: 1000 });
+        console.log('📍 Non-FO user detected - calling GET /visit-logs?page=0&size=100');
+        // ✅ FIX: Use apiClient directly to call correct endpoint
+        const response = await apiClient.get('/visit-logs?page=0&size=100');
         
-        if (Array.isArray(response)) {
-          visitLogs = response;
-        } else if (response?.data && Array.isArray(response.data)) {
+        if (Array.isArray(response.data)) {
           visitLogs = response.data;
+        } else if (response.data?.content && Array.isArray(response.data.content)) {
+          visitLogs = response.data.content;
         }
       }
 
@@ -471,115 +504,121 @@ const VisitPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, apiClient, userIsFO]);
 
   // Fetch data when component mounts or user changes
   useEffect(() => {
-    if (user && visitLogService) {
+    if (user && apiClient) {
       fetchDataByRole();
     } else {
-      console.warn('⚠️ user or visitLogService not available');
+      console.log('⚠️ User or apiClient not ready');
     }
-  }, [user, fetchDataByRole]);
+  }, [user, fetchDataByRole, apiClient]);
 
-  // Filter data when search term or data changes
-  useEffect(() => {
-    if (searchTerm.trim() === '') {
-      setFilteredData(data);
-    } else {
-      const lowercaseSearch = searchTerm.toLowerCase();
-      const filtered = data?.filter((item) => {
-        return (
-          item?.loanNumber?.toLowerCase().includes(lowercaseSearch) ||
-          item?.customerName?.toLowerCase().includes(lowercaseSearch) ||
-          item?.segment?.toLowerCase().includes(lowercaseSearch) ||
-          item?.branch?.toLowerCase().includes(lowercaseSearch)
-        );
-      });
-      setFilteredData(filtered || []);
+  const handleExport = async () => {
+    if (!XLSX || !FileSystem || !Sharing) {
+      Alert.alert('Export', 'Export functionality is not available on this platform');
+      return;
     }
-    setCurrentPage(1);
-  }, [searchTerm, data]);
+
+    setExporting(true);
+    try {
+      const exportData = displayedFilteredData.map(item => ({
+        'Loan #': item.loanNumber,
+        'Customer': item.customerName,
+        'Segment': item.segment,
+        'Product': item.product,
+        'Disposition': item.disp,
+        'Visit Date': formatDate(item.visitDate),
+        'Amount': item.amount,
+        'EMI': item.emi,
+        'Created By': item.createdBy,
+        'Created Date': formatDate(item.createdDate),
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Visits');
+      
+      const fileName = `visit-logs-${new Date().toISOString().split('T')[0]}.xlsx`;
+      const fileUri = `${FileSystem.documentDirectory}${fileName}`;
+      
+      const wbout = XLSX.write(workbook, { type: 'base64', bookType: 'xlsx' });
+      await FileSystem.writeAsStringAsync(fileUri, wbout, { encoding: FileSystem.EncodingType.Base64 });
+      
+      await Sharing.shareAsync(fileUri);
+    } catch (err) {
+      console.error('❌ Export error:', err);
+      Alert.alert('Export Failed', 'Could not export data');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return '-';
+    try {
+      return new Date(dateString).toLocaleDateString();
+    } catch {
+      return String(dateString);
+    }
+  };
 
   const formatCellValue = useCallback((value, columnName) => {
     if (value === null || value === undefined) return '-';
 
     if (DATE_COLUMNS.includes(columnName)) {
-      if (!value) return '-';
-      try {
-        return new Date(value).toLocaleString();
-      } catch (e) {
-        console.error(`Date formatting error for ${columnName}:`, e);
-        return String(value);
-      }
+      return formatDate(value);
     }
 
     if (NUMERIC_COLUMNS.includes(columnName)) {
-      if (typeof value === 'number') {
-        if (columnName === 'amount') {
-          return `₹${value.toFixed(2)}`;
-        }
-        return Math.round(value).toString();
-      }
+      if (typeof value === 'number') return Math.round(value).toString();
       return String(value);
     }
 
     return String(value);
   }, []);
 
-  const getBadgeStyle = useCallback((disp) => {
+  const getBadgeStyle = (disp) => {
     const badgeStyles = {
-      PAID: { backgroundColor: '#ecfdf5', borderRadius: normalize(8), paddingHorizontal: spacing(1.5), paddingVertical: spacing(0.75) },
-      RTP: { backgroundColor: '#fef3c7', borderRadius: normalize(8), paddingHorizontal: spacing(1.5), paddingVertical: spacing(0.75) },
-      NC_SKIP: { backgroundColor: '#fee2e2', borderRadius: normalize(8), paddingHorizontal: spacing(1.5), paddingVertical: spacing(0.75) },
+      PAID: { backgroundColor: '#ecfdf5', borderWidth: normalize(1), borderColor: '#059669' },
+      RTP: { backgroundColor: '#fef3c7', borderWidth: normalize(1), borderColor: '#d97706' },
+      NC_SKIP: { backgroundColor: '#fee2e2', borderWidth: normalize(1), borderColor: '#dc2626' },
     };
-    return badgeStyles[disp] || { backgroundColor: '#eff6ff', borderRadius: normalize(8), paddingHorizontal: spacing(1.5), paddingVertical: spacing(0.75) };
-  }, []);
+    return [
+      {
+        paddingVertical: spacing(0.5),
+        paddingHorizontal: spacing(1),
+        borderRadius: normalize(6),
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      badgeStyles[disp] || { backgroundColor: '#eff6ff', borderWidth: normalize(1), borderColor: '#2563eb' }
+    ];
+  };
 
-  const getBadgeTextStyle = useCallback((disp) => {
-    const textStyles = {
-      PAID: { color: '#059669', fontSize: normalize(11), fontWeight: '600' },
-      RTP: { color: '#d97706', fontSize: normalize(11), fontWeight: '600' },
-      NC_SKIP: { color: '#dc2626', fontSize: normalize(11), fontWeight: '600' },
+  const getBadgeTextStyle = (disp) => {
+    const textColors = {
+      PAID: { color: '#059669' },
+      RTP: { color: '#d97706' },
+      NC_SKIP: { color: '#dc2626' },
     };
-    return textStyles[disp] || { color: '#0284c7', fontSize: normalize(11), fontWeight: '600' };
-  }, []);
-
-  const handleExport = useCallback(async () => {
-    if (!XLSX || !FileSystem || !Sharing) {
-      Alert.alert('Export', 'Export functionality is not available on this device');
-      return;
-    }
-
-    setExporting(true);
-    try {
-      const ws = XLSX.utils.json_to_sheet(filteredData);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'VisitLogs');
-
-      const wbout = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
-      const uri = `${FileSystem.documentDirectory}VisitLogs_${Date.now()}.xlsx`;
-
-      await FileSystem.writeAsStringAsync(uri, wbout, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-
-      await Sharing.shareAsync(uri, {
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        dialogTitle: 'Share Visit Logs',
-      });
-    } catch (err) {
-      console.error('Export error:', err);
-      Alert.alert('Export Failed', err.message || 'Failed to export data');
-    } finally {
-      setExporting(false);
-    }
-  }, [filteredData]);
+    return [
+      {
+        fontSize: normalize(11),
+        fontWeight: '700',
+        textTransform: 'uppercase',
+      },
+      textColors[disp] || { color: '#0284c7' }
+    ];
+  };
 
   const handleLoanNumberPressIn = (item, rowIndex) => {
     longPressTimersRef.current[rowIndex] = setTimeout(() => {
-      setSelectedCaseData(item);
-      setDetailModalVisible(true);
+      Share.share({
+        message: `Loan: ${item.loanNumber}\nCustomer: ${item.customerName}\nAmount: ${item.amount}`,
+        title: 'Visit Details',
+      });
     }, 500);
   };
 
@@ -622,6 +661,10 @@ const VisitPage = () => {
                   styles.loanNumberCell,
                   activeLoanNumber === index && styles.loanNumberCellActive,
                 ]}
+                onPress={() => {
+                  setSelectedCaseData(item);
+                  setDetailModalVisible(true);
+                }}
                 onPressIn={() => handleLoanNumberPressIn(item, index)}
                 onPressOut={() => handleLoanNumberPressOut(index)}
                 activeOpacity={0.7}
@@ -631,6 +674,37 @@ const VisitPage = () => {
                   <View style={styles.hoverIndicator} />
                 )}
               </TouchableOpacity>
+            );
+          }
+
+          if (col === 'visitImagePath') {
+            return (
+              <View
+                key={`cell-${idx}`}
+                style={{
+                  width: COLUMN_WIDTH,
+                  paddingHorizontal: spacing(1),
+                  paddingVertical: spacing(1),
+                  height: ROW_HEIGHT,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                {item?.[col] ? (
+                  <TouchableOpacity
+                    style={styles.viewImageButton}
+                    onPress={() => {
+                      setSelectedCaseData(item);
+                      setDetailModalVisible(true);
+                    }}
+                  >
+                    <Icon name="image-check" size={normalize(14)} color="#ffffff" />
+                    <Text style={styles.viewImageButtonText}>View</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.tableCell}>-</Text>
+                )}
+              </View>
             );
           }
 
@@ -685,6 +759,21 @@ const VisitPage = () => {
   return (
     <View style={styles.container}>
       <View style={styles.contentContainer}>
+        {/* Role Indicator */}
+        <View style={styles.roleIndicator}>
+          <Icon 
+            name={userIsFO ? 'briefcase' : 'shield-account'} 
+            size={14} 
+            color="#2563eb" 
+          />
+          <Text style={styles.roleText}>
+            {userIsFO 
+              ? 'Field Officer - Viewing your visits' 
+              : 'Admin - Viewing all visits'}
+          </Text>
+        </View>
+
+        {/* Error Message */}
         {error ? (
           <View style={styles.errorMessage}>
             <Icon name="alert-circle" size={16} color="#dc2626" />
@@ -727,7 +816,7 @@ const VisitPage = () => {
 
           <View style={styles.statsBar}>
             <Text style={styles.statText}>
-              Total: <Text style={styles.statValue}>{filteredData?.length || 0}</Text>
+              Total: <Text style={styles.statValue}>{displayedFilteredData?.length || 0}</Text>
             </Text>
             <Text style={styles.statText}>
               Page: <Text style={styles.statValue}>{validCurrentPage}</Text> of{' '}
@@ -827,6 +916,4 @@ const VisitPage = () => {
       />
     </View>
   );
-};
-
-export default VisitPage;
+}
