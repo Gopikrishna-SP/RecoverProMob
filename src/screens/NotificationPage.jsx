@@ -7,9 +7,17 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Dimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('screen');
+const BASE_WIDTH = 375;
+
+const getDeviceWidth = () => Math.min(SCREEN_WIDTH, SCREEN_HEIGHT);
+const scale = (size) => (getDeviceWidth() / BASE_WIDTH) * size;
+const normalize = (size) => Math.round(scale(size));
 
 export default function NotificationPage({ navigation }) {
   const { apiClient } = useAuth();
@@ -25,20 +33,13 @@ export default function NotificationPage({ navigation }) {
     return () => clearInterval(interval);
   }, [apiClient]);
 
-  // Setup header with close button for modal
+  // Setup header without close button
   useEffect(() => {
     if (navigation) {
       navigation.setOptions({
-        headerLeft: () => (
-          <TouchableOpacity 
-            onPress={() => navigation.goBack()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <MaterialCommunityIcons name="close" size={24} color="#2563eb" />
-          </TouchableOpacity>
-        ),
-        headerTitle: 'Notifications',
-        headerTitleAlign: 'left',
+        headerTitle: '',
+        headerTitleAlign: 'center',
+        headerLeft: () => null,
       });
     }
   }, [navigation]);
@@ -149,14 +150,14 @@ export default function NotificationPage({ navigation }) {
   const getIconColor = (type) => {
     switch (type?.toLowerCase()) {
       case 'success':
-        return '#10b981';
+        return '#16a34a';
       case 'error':
-        return '#ef4444';
+        return '#dc2626';
       case 'warning':
-        return '#f59e0b';
+        return '#ea580c';
       case 'info':
       default:
-        return '#3b82f6';
+        return '#2563eb';
     }
   };
 
@@ -176,22 +177,42 @@ export default function NotificationPage({ navigation }) {
     }
   };
 
+  const getBorderColor = (type) => {
+    switch (type?.toLowerCase()) {
+      case 'success':
+        return '#dcfce7';
+      case 'error':
+        return '#fee2e2';
+      case 'warning':
+        return '#fef3c7';
+      case 'info':
+      default:
+        return '#dbeafe';
+    }
+  };
+
   const NotificationCard = ({ notification }) => (
     <TouchableOpacity
       style={[
         styles.card,
         {
           backgroundColor: getBackgroundColor(notification.type, notification.read),
-          borderLeftColor: getIconColor(notification.type),
+          borderColor: getBorderColor(notification.type),
         },
       ]}
       onPress={() => !notification.read && markAsRead(notification.id)}
+      activeOpacity={0.7}
     >
       <View style={styles.cardContent}>
-        <View style={styles.iconContainer}>
+        <View 
+          style={[
+            styles.iconContainer, 
+            { backgroundColor: `${getIconColor(notification.type)}15` }
+          ]}
+        >
           <MaterialCommunityIcons
             name={getIcon(notification.type)}
-            size={20}
+            size={normalize(20)}
             color={getIconColor(notification.type)}
           />
         </View>
@@ -200,8 +221,9 @@ export default function NotificationPage({ navigation }) {
           <Text
             style={[
               styles.title,
-              { fontWeight: notification.read ? '500' : '700' },
+              { fontWeight: notification.read ? '500' : '600' },
             ]}
+            numberOfLines={1}
           >
             {notification.title}
           </Text>
@@ -256,16 +278,29 @@ export default function NotificationPage({ navigation }) {
             <Text style={styles.emptySubtext}>You're all caught up!</Text>
           </View>
         }
+        scrollIndicatorInsets={{ right: 1 }}
       />
 
-      {/* Mark All as Read Button */}
-      {notifications.some((n) => !n.read) && (
-        <View style={styles.bottomButtonContainer}>
-          <TouchableOpacity style={styles.markAllBtn} onPress={markAllAsRead}>
+      {/* Bottom Action Bar */}
+      <View style={styles.bottomBar}>
+        {notifications.some((n) => !n.read) && (
+          <TouchableOpacity 
+            style={styles.markAllBtn} 
+            onPress={markAllAsRead} 
+            activeOpacity={0.75}
+          >
+            <MaterialCommunityIcons name="check-all" size={normalize(18)} color="#ffffff" />
             <Text style={styles.markAllText}>Mark all as read</Text>
           </TouchableOpacity>
-        </View>
-      )}
+        )}
+        <TouchableOpacity 
+          style={styles.closeBtn} 
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.75}
+        >
+          <Text style={styles.closeText}>Close</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -280,120 +315,161 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    marginTop: 12,
-    fontSize: 14,
+    marginTop: normalize(16),
+    fontSize: normalize(14),
     color: '#64748b',
+    fontWeight: '500',
   },
   errorContainer: {
-    margin: 16,
-    padding: 12,
-    backgroundColor: '#fee2e2',
-    borderRadius: 8,
+    marginHorizontal: normalize(16),
+    marginTop: normalize(12),
+    marginBottom: normalize(8),
+    paddingHorizontal: normalize(14),
+    paddingVertical: normalize(12),
+    backgroundColor: '#fef2f2',
+    borderRadius: normalize(12),
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#fca5a5',
-    gap: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: '#dc2626',
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 8,
+    elevation: 3,
+    gap: normalize(12),
   },
   errorText: {
     color: '#dc2626',
-    marginLeft: 8,
     flex: 1,
-    fontSize: 13,
+    fontSize: normalize(13),
+    fontWeight: '500',
   },
   listContent: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    paddingBottom: 20,
+    paddingHorizontal: normalize(16),
+    paddingTop: normalize(8),
+    paddingBottom: normalize(120),
+    flexGrow: 1,
   },
   card: {
-    borderRadius: 12,
-    marginBottom: 12,
+    borderRadius: normalize(12),
+    marginBottom: normalize(12),
     borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderLeftWidth: 4,
-    overflow: 'hidden',
     backgroundColor: '#ffffff',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
     shadowRadius: 4,
     elevation: 2,
+    overflow: 'hidden',
   },
   cardContent: {
     flexDirection: 'row',
-    padding: 16,
+    padding: normalize(16),
     alignItems: 'flex-start',
+    gap: normalize(12),
   },
   iconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+    width: normalize(44),
+    height: normalize(44),
+    borderRadius: normalize(10),
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    flexShrink: 0,
   },
   textContainer: {
     flex: 1,
+    justifyContent: 'center',
   },
   title: {
-    fontSize: 14,
+    fontSize: normalize(15),
     color: '#0f172a',
-    marginBottom: 4,
+    marginBottom: normalize(4),
+    lineHeight: normalize(20),
   },
   message: {
-    fontSize: 13,
+    fontSize: normalize(13),
     color: '#475569',
-    lineHeight: 18,
-    marginBottom: 8,
+    lineHeight: normalize(19),
+    marginBottom: normalize(8),
+    fontWeight: '400',
   },
   timestamp: {
-    fontSize: 11,
-    color: '#cbd5e1',
+    fontSize: normalize(11),
+    color: '#94a3b8',
+    fontWeight: '400',
   },
   unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: normalize(10),
+    height: normalize(10),
+    borderRadius: normalize(5),
     backgroundColor: '#2563eb',
-    marginLeft: 8,
+    marginLeft: normalize(8),
+    flexShrink: 0,
+    marginTop: normalize(4),
   },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 80,
+    paddingVertical: normalize(80),
+    paddingHorizontal: normalize(20),
   },
   emptyTitle: {
-    fontSize: 16,
+    fontSize: normalize(16),
     fontWeight: '600',
     color: '#64748b',
-    marginTop: 16,
+    marginTop: normalize(16),
   },
   emptySubtext: {
-    fontSize: 13,
+    fontSize: normalize(13),
     color: '#94a3b8',
-    marginTop: 4,
+    marginTop: normalize(6),
+    fontWeight: '400',
   },
-  bottomButtonContainer: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    paddingBottom: 20,
+  bottomBar: {
+    paddingHorizontal: normalize(16),
+    paddingVertical: normalize(12),
+    paddingBottom: normalize(20),
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e5e7eb',
+    gap: normalize(10),
   },
   markAllBtn: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    backgroundColor: '#f0f9ff',
-    borderRadius: 8,
+    paddingVertical: normalize(12),
+    paddingHorizontal: normalize(16),
+    backgroundColor: '#2563eb',
+    borderRadius: normalize(10),
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
+    justifyContent: 'center',
+    minHeight: normalize(48),
+    flexDirection: 'row',
+    shadowColor: '#2563eb',
+    shadowOpacity: 0.2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 3,
+    gap: normalize(8),
   },
   markAllText: {
-    fontSize: 13,
+    fontSize: normalize(14),
     fontWeight: '600',
-    color: '#2563eb',
+    color: '#ffffff',
+  },
+  closeBtn: {
+    paddingVertical: normalize(12),
+    paddingHorizontal: normalize(16),
+    backgroundColor: '#f1f5f9',
+    borderRadius: normalize(10),
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: normalize(48),
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  closeText: {
+    fontSize: normalize(14),
+    fontWeight: '600',
+    color: '#475569',
   },
 });

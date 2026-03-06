@@ -760,18 +760,7 @@ export default function VisitPage() {
     <View style={styles.container}>
       <View style={styles.contentContainer}>
         {/* Role Indicator */}
-        <View style={styles.roleIndicator}>
-          <Icon 
-            name={userIsFO ? 'briefcase' : 'shield-account'} 
-            size={14} 
-            color="#2563eb" 
-          />
-          <Text style={styles.roleText}>
-            {userIsFO 
-              ? 'Field Officer - Viewing your visits' 
-              : 'Admin - Viewing all visits'}
-          </Text>
-        </View>
+
 
         {/* Error Message */}
         {error ? (
