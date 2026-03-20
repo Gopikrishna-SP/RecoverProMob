@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "RecoverPro",
+    "name": "Recoverpro",
     "slug": "RecoverPro",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "scheme": "RecoverPro",
-    "newArchEnabled": true,
+    "scheme": "Recoverpro",
+    "newArchEnabled": false,
     "icon": "./assets/images/icon.png",
     "splash": {
       "image": "./assets/images/android-icon-foreground.png",
       "resizeMode": "contain",
-      "imageWidth": 280,
+      "imageWidth": 200,
       "backgroundColor": "#ffffff"
     },
     "ios": {
@@ -41,14 +41,16 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.INTERNET",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.READ_EXTERNAL_STORAGE"
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "edgeToEdgeEnabled": true,
       "networkSecurityConfig": {
         "domain-config": [
           {
-            "domain": "spectacular-light-production-e117.up.railway.app",
-            "cleartextTraffic": false
+            "domain": "15.206.94.6",
+            "cleartextTraffic": true,
+            "includeSubdomains": false
           }
         ]
       },
@@ -66,13 +68,13 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Allow RecoverPro to access your location for field visits"
+          "locationAlwaysAndWhenInUsePermission": "Allow Recoverpro to access your location for field visits"
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow RecoverPro to access your camera for visit photos"
+          "cameraPermission": "Allow Recoverpro to access your camera for visit photos"
         }
       ],
       [
@@ -80,7 +82,7 @@
         {
           "image": "./assets/images/android-icon-foreground.png",
           "resizeMode": "contain",
-          "imageWidth": 280,
+          "imageWidth": 200,
           "dark": {
             "image": "./assets/images/android-icon-foreground.png"
           }
@@ -91,7 +93,8 @@
     "extra": {
       "eas": {
         "projectId": "46414118-8e69-48ae-9b0a-4e1d8e2bbbf6"
-      }
+      },
+      "orsApiKey": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImIwNWY0NzY5Mjg2MjRkOGFhN2E1ZmYzMzdlMWJhMzZiIiwiaCI6Im11cm11cjY0In0="
     }
   }
 }

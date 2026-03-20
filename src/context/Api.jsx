@@ -5,6 +5,7 @@
  */
 
 import apiClient from './ApiClient';
+import logger from '../utils/logger';
 
 // ============================================================================
 // AUTH ENDPOINTS
@@ -17,8 +18,12 @@ export const authService = {
    * @param {string} password
    * @returns {Promise<{token, username, email, id, roles}>}
    */
-  signin: (email, password) =>
-    apiClient.post('/auth/signin', { email, password }),
+  signin: (email, password) => {
+    if (!email || !password) {
+      return Promise.reject(new Error('Email and password are required'));
+    }
+    return apiClient.post('/auth/signin', { email, password });
+  },
 };
 
 // ============================================================================
@@ -38,7 +43,12 @@ export const profileService = {
    * @param {UserProfileRequest} data
    * @returns {Promise<UserProfileResponse>}
    */
-  updateProfile: (data) => apiClient.put('/profile', data),
+  updateProfile: (data) => {
+    if (!data || typeof data !== 'object') {
+      return Promise.reject(new Error('Profile data is required'));
+    }
+    return apiClient.put('/profile', data);
+  },
 };
 
 // ============================================================================
@@ -65,8 +75,12 @@ export const notificationService = {
    * @param {number} notificationId
    * @returns {Promise<void>}
    */
-  markAsRead: (notificationId) =>
-    apiClient.patch(`/notifications/me/read/${notificationId}`),
+  markAsRead: (notificationId) => {
+    if (!notificationId || typeof notificationId !== 'number') {
+      return Promise.reject(new Error('Valid notification ID is required'));
+    }
+    return apiClient.patch(`/notifications/me/read/${notificationId}`);
+  },
 
   /**
    * PATCH /api/notifications/me/read-all
@@ -77,15 +91,22 @@ export const notificationService = {
 
   /**
    * POST /api/notifications/broadcast
-   * Broadcast notification to all users (ROLE: SUPER_ADMIN, BANK_ADMIN, VENDOR_ADMIN, FO)
+   * Broadcast notification to all users
    * @param {string} title
    * @param {string} message
    * @returns {Promise<{message}>}
    */
-  sendBroadcast: (title, message) =>
-    apiClient.post('/notifications/broadcast', null, {
-      params: { title, message },
-    }),
+  sendBroadcast: (title, message) => {
+    if (!title || typeof title !== 'string' || !title.trim()) {
+      return Promise.reject(new Error('Notification title is required'));
+    }
+    if (!message || typeof message !== 'string' || !message.trim()) {
+      return Promise.reject(new Error('Notification message is required'));
+    }
+    return apiClient.post('/notifications/broadcast', null, {
+      params: { title: title.trim(), message: message.trim() },
+    });
+  },
 };
 
 // ============================================================================
@@ -128,24 +149,12 @@ export const fieldExecutiveService = {
   /**
    * GET /api/fe/cases/{loanNumber}/addresses
    * Get visit addresses for a specific loan
-   * Returns array of address strings for the given loan number
-   * 
-   * Response Format:
-   * [
-   *   "House 166, Delhi",
-   *   "House 110, Hyderabad",
-   *   "House 88, Bangalore",
-   *   ...
-   * ]
-   * 
    * @param {string} loanNumber - The loan number (required)
    * @returns {Promise<string[]>} Array of address strings
-   * @throws {Error} If loan not found (404) or unauthorized (403) or server error
    */
   getVisitAddresses: (loanNumber) => {
-    // Validate input
     if (!loanNumber || typeof loanNumber !== 'string' || loanNumber.trim().length === 0) {
-      return Promise.reject(new Error('Loan number is required and must be a non-empty string'));
+      return Promise.reject(new Error('Valid loan number is required'));
     }
     
     return apiClient.get(`/fe/cases/${loanNumber.trim()}/addresses`);
@@ -153,14 +162,13 @@ export const fieldExecutiveService = {
 
   /**
    * GET /api/allocations/{loanNumber}
-   * Get allocation by loan number - includes allocation_id needed for SubmitVisitModal
-   * 
+   * Get allocation by loan number
    * @param {string} loanNumber - The loan number (required)
    * @returns {Promise<Allocation>}
    */
   getAddressesWithAllocationId: (loanNumber) => {
     if (!loanNumber || typeof loanNumber !== 'string' || loanNumber.trim().length === 0) {
-      return Promise.reject(new Error('Loan number is required and must be a non-empty string'));
+      return Promise.reject(new Error('Valid loan number is required'));
     }
     return allocationService.getByLoanNumber(loanNumber.trim());
   },
@@ -199,7 +207,7 @@ export const vendorService = {
    */
   getVisitAddresses: (loanNumber) => {
     if (!loanNumber || typeof loanNumber !== 'string' || loanNumber.trim().length === 0) {
-      return Promise.reject(new Error('Loan number is required and must be a non-empty string'));
+      return Promise.reject(new Error('Valid loan number is required'));
     }
     return apiClient.get(`/vendor/dashboard/cases/${loanNumber.trim()}/addresses`);
   },
@@ -232,8 +240,12 @@ export const vendorService = {
    * @param {number} limit
    * @returns {Promise<Object>}
    */
-  getTopFieldOfficers: (limit) =>
-    apiClient.get(`/vendor/dashboard/field-officers/top/${limit}`),
+  getTopFieldOfficers: (limit) => {
+    if (!limit || typeof limit !== 'number' || limit <= 0) {
+      return Promise.reject(new Error('Limit must be a positive number'));
+    }
+    return apiClient.get(`/vendor/dashboard/field-officers/top/${limit}`);
+  },
 
   /**
    * GET /api/vendor/dashboard/allocations/recent/{limit}
@@ -241,8 +253,12 @@ export const vendorService = {
    * @param {number} limit
    * @returns {Promise<Object>}
    */
-  getRecentAllocations: (limit) =>
-    apiClient.get(`/vendor/dashboard/allocations/recent/${limit}`),
+  getRecentAllocations: (limit) => {
+    if (!limit || typeof limit !== 'number' || limit <= 0) {
+      return Promise.reject(new Error('Limit must be a positive number'));
+    }
+    return apiClient.get(`/vendor/dashboard/allocations/recent/${limit}`);
+  },
 
   /**
    * GET /api/vendor/dashboard/cases
@@ -261,8 +277,12 @@ export const vendorService = {
    * @param {number} userId
    * @returns {Promise<Map<string, object>>}
    */
-  getOfficerPerformance: (userId) =>
-    apiClient.get(`/vendor/dashboard/officer/${userId}/performance`),
+  getOfficerPerformance: (userId) => {
+    if (!userId || typeof userId !== 'number') {
+      return Promise.reject(new Error('Valid user ID is required'));
+    }
+    return apiClient.get(`/vendor/dashboard/officer/${userId}/performance`);
+  },
 
   /**
    * GET /api/vendor/dashboard/officer/{userId}/cases
@@ -271,10 +291,14 @@ export const vendorService = {
    * @param {string[]} statuses - Optional status filter
    * @returns {Promise<Object>}
    */
-  getOfficerCases: (userId, statuses = null) =>
-    apiClient.get(`/vendor/dashboard/officer/${userId}/cases`, {
+  getOfficerCases: (userId, statuses = null) => {
+    if (!userId || typeof userId !== 'number') {
+      return Promise.reject(new Error('Valid user ID is required'));
+    }
+    return apiClient.get(`/vendor/dashboard/officer/${userId}/cases`, {
       params: statuses ? { statuses } : {},
-    }),
+    });
+  },
 };
 
 // ============================================================================
@@ -287,10 +311,14 @@ export const visitLogService = {
    * @param {FormData} formData - Contains all visit log data including image
    * @returns {Promise<VisitLogResponseDTO>}
    */
-  createVisitLog: (formData) =>
-    apiClient.post('/visit-logs', formData, {
+  createVisitLog: (formData) => {
+    if (!formData || !(formData instanceof FormData)) {
+      return Promise.reject(new Error('Valid form data is required'));
+    }
+    return apiClient.post('/visit-logs', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+    });
+  },
 
   /**
    * GET /api/visit-logs/allocation/{allocationId}
@@ -298,8 +326,12 @@ export const visitLogService = {
    * @param {number} allocationId
    * @returns {Promise<VisitLogResponseDTO[]>}
    */
-  getByAllocationId: (allocationId) =>
-    apiClient.get(`/visit-logs/allocation/${allocationId}`),
+  getByAllocationId: (allocationId) => {
+    if (!allocationId || typeof allocationId !== 'number') {
+      return Promise.reject(new Error('Valid allocation ID is required'));
+    }
+    return apiClient.get(`/visit-logs/allocation/${allocationId}`);
+  },
 
   /**
    * GET /api/visit-logs/my-visits
@@ -326,10 +358,14 @@ export const allocationService = {
    * @param {FormData} formData - Contains file
    * @returns {Promise<{success, message, recordsInserted}>}
    */
-  uploadFile: (formData) =>
-    apiClient.post('/allocations/upload', formData, {
+  uploadFile: (formData) => {
+    if (!formData || !(formData instanceof FormData)) {
+      return Promise.reject(new Error('Valid file data is required'));
+    }
+    return apiClient.post('/allocations/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+    });
+  },
 
   /**
    * GET /api/allocations/{loanNumber}
@@ -337,8 +373,12 @@ export const allocationService = {
    * @param {string} loanNumber
    * @returns {Promise<Allocation>}
    */
-  getByLoanNumber: (loanNumber) =>
-    apiClient.get(`/allocations/${loanNumber}`),
+  getByLoanNumber: (loanNumber) => {
+    if (!loanNumber || typeof loanNumber !== 'string' || loanNumber.trim().length === 0) {
+      return Promise.reject(new Error('Valid loan number is required'));
+    }
+    return apiClient.get(`/allocations/${loanNumber.trim()}`);
+  },
 
   /**
    * GET /api/allocations/id/{allocationId}
@@ -346,7 +386,12 @@ export const allocationService = {
    * @param {number} allocationId
    * @returns {Promise<Allocation>}
    */
-  getById: (allocationId) => apiClient.get(`/allocations/id/${allocationId}`),
+  getById: (allocationId) => {
+    if (!allocationId || typeof allocationId !== 'number') {
+      return Promise.reject(new Error('Valid allocation ID is required'));
+    }
+    return apiClient.get(`/allocations/id/${allocationId}`);
+  },
 
   /**
    * GET /api/allocations/user/{userId}
@@ -354,7 +399,12 @@ export const allocationService = {
    * @param {string} userId
    * @returns {Promise<Allocation[]>}
    */
-  getByUserId: (userId) => apiClient.get(`/allocations/user/${userId}`),
+  getByUserId: (userId) => {
+    if (!userId || (typeof userId !== 'string' && typeof userId !== 'number')) {
+      return Promise.reject(new Error('Valid user ID is required'));
+    }
+    return apiClient.get(`/allocations/user/${userId}`);
+  },
 
   /**
    * GET /api/allocations
@@ -382,8 +432,15 @@ export const caseAssignService = {
    * @param {number[]} allocationIds - Array of allocation IDs to assign
    * @returns {Promise<{success, message}>}
    */
-  assignCase: (userId, allocationIds) =>
-    apiClient.post('/manager/assign', allocationIds, { params: { userId } }),
+  assignCase: (userId, allocationIds) => {
+    if (!userId || typeof userId !== 'number') {
+      return Promise.reject(new Error('Valid user ID is required'));
+    }
+    if (!Array.isArray(allocationIds) || allocationIds.length === 0) {
+      return Promise.reject(new Error('At least one allocation must be selected'));
+    }
+    return apiClient.post('/manager/assign', allocationIds, { params: { userId } });
+  },
 };
 
 export default {

@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +16,60 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
+import { Animated } from 'react-native';
+import MaskedView from '@react-native-masked-view/masked-view';
+import { LinearGradient } from 'expo-linear-gradient';
+
+function ShimmerText({ style, children }) {
+  const anim = React.useRef(new Animated.Value(-1)).current;
+  React.useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.delay(10000),
+        Animated.timing(anim, {
+          toValue: 1,
+          duration: 2500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(anim, {
+          toValue: -1,
+          duration: 0,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, []);
+
+  return (
+    <MaskedView maskElement={
+      <Text style={[style, { backgroundColor: 'transparent' }]}>{children}</Text>
+    }>
+      <View style={{ backgroundColor: style.color ?? '#0f172a' }}>
+        <Text style={[style, { opacity: 0 }]}>{children}</Text>
+      </View>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            transform: [{
+              translateX: anim.interpolate({
+                inputRange: [-1, 1],
+                outputRange: [-300, 300],
+              })
+            }]
+          }
+        ]}
+      >
+        <LinearGradient
+          colors={['transparent', 'rgba(255,255,255,0.75)', 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+    </MaskedView>
+  );
+}
 
 export default function SigninPage() {
   const [email, setEmail] = useState('');
@@ -121,7 +174,7 @@ export default function SigninPage() {
       setIsLocked(true);
       setLockoutTime(LOCKOUT_DURATION);
       setError(`Account locked. Try again in 15 minutes.`);
-      
+
       await AsyncStorage.setItem(
         'loginLockout',
         JSON.stringify({
@@ -148,9 +201,10 @@ export default function SigninPage() {
       setLoading(true);
 
       const trimmedEmail = email.trim().toLowerCase();
-      const trimmedPassword = password.trim();
+      // FIX: Do NOT trim password — spaces may be intentional
+      const rawPassword = password;
 
-      await login(trimmedEmail, trimmedPassword);
+      await login(trimmedEmail, rawPassword);
       setLoginAttempts(0);
       await AsyncStorage.removeItem('loginLockout');
 
@@ -172,9 +226,11 @@ export default function SigninPage() {
     );
   };
 
+  // FIX: Use AsyncStorage consistently — SecureStore was storing nothing
+  // because AuthContext saves the token to AsyncStorage, not SecureStore.
   const handleClearCache = async () => {
     try {
-      await SecureStore.deleteItemAsync('authToken');
+      await AsyncStorage.removeItem('authToken');
       await AsyncStorage.removeItem('userEmail');
       await AsyncStorage.removeItem('loginLockout');
       setCachedEmail('');
@@ -187,6 +243,16 @@ export default function SigninPage() {
     } catch (err) {
       Alert.alert('Error', 'Failed to clear cache', [{ text: 'OK' }]);
     }
+  };
+
+  // FIX: Google Sign-In is not yet implemented — show a clear message
+  // instead of silently doing nothing.
+  const handleGoogleSignIn = () => {
+    Alert.alert(
+      'Coming Soon',
+      'Google Sign-In is not yet available.',
+      [{ text: 'OK' }]
+    );
   };
 
   const formatLockoutTime = (ms) => {
@@ -213,8 +279,8 @@ export default function SigninPage() {
         </View>
 
         <View style={styles.contentWrapper}>
-          <Text style={styles.title}>Welcome Back</Text>
-          <Text style={styles.subtitle}>Sign in to access your workspace</Text>
+          <ShimmerText style={styles.title}>Welcome Back</ShimmerText>
+          <ShimmerText style={styles.subtitle}>Sign in to access your workspace</ShimmerText>
 
           {error && (
             <View style={[styles.errorBox, isLocked && styles.errorBoxWarning]}>
@@ -305,7 +371,12 @@ export default function SigninPage() {
             <View style={styles.dividerLine} />
           </View>
 
-          <TouchableOpacity style={styles.googleBtn} disabled={loading || isLocked}>
+          {/* FIX: onPress now wired up instead of silently doing nothing */}
+          <TouchableOpacity
+            style={styles.googleBtn}
+            onPress={handleGoogleSignIn}
+            disabled={loading || isLocked}
+          >
             <Image
               source={require('../../assets/images/google-icon.png')}
               style={styles.googleIcon}

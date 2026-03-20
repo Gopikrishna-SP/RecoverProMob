@@ -17,6 +17,8 @@ import {
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
+import logger from '../utils/logger';
+import { getErrorMessage } from '../utils/errorHandler';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RESPONSIVE FOUNDATION
@@ -665,30 +667,55 @@ export default function BankAdminDash() {
   }, [fadeAnim]);
 
   useEffect(() => {
-    fetchData();
+    if (apiClient) {
+      fetchData();
+    }
   }, [apiClient]);
 
   const fetchData = async () => {
+    let isMounted = true;
     try {
       setLoading(true);
 
       // Fetch dashboard stats
       const statsRes = await apiClient.get('/bank/dashboard/stats');
-      setStats(statsRes.data || stats);
+      if (isMounted && statsRes && statsRes.data) {
+        const safeStats = {
+          totalCaseValue: statsRes.data.totalCaseValue || 0,
+          totalCollection: statsRes.data.totalCollection || 0,
+          todayCollections: statsRes.data.todayCollections || 0,
+          yesterdayCollection: statsRes.data.yesterdayCollection || 0,
+          pendingForApproval: statsRes.data.pendingForApproval || 0,
+        };
+        setStats(safeStats);
+      }
 
       // Fetch unapproved collections
       const collectionsRes = await apiClient.get('/bank/dashboard/collections/pending');
-      setUnapprovedCollections(Array.isArray(collectionsRes.data) ? collectionsRes.data : []);
+      if (isMounted) {
+        const safeCollections = Array.isArray(collectionsRes?.data) ? collectionsRes.data : [];
+        setUnapprovedCollections(safeCollections);
+      }
 
-      setLoading(false);
+      if (isMounted) {
+        setLoading(false);
+      }
     } catch (err) {
-      Alert.alert('Error', 'Failed to load dashboard');
-      setLoading(false);
+      if (isMounted) {
+        const userMessage = getErrorMessage(err);
+        logger.error('Dashboard fetch error', { message: err.message });
+        Alert.alert('Error', userMessage);
+        setLoading(false);
+      }
     }
+
+    return () => {
+      isMounted = false;
+    };
   };
 
   const formatCurrency = (value) => {
-    if (!value) return '₹0.00';
+    if (value === null || value === undefined || isNaN(value)) return '₹0.00';
     return `₹${parseFloat(value).toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -697,16 +724,25 @@ export default function BankAdminDash() {
 
   // 🔥 APPROVE COLLECTION
   const handleApprove = async (id) => {
+    if (!id) {
+      Alert.alert('Error', 'Invalid collection ID');
+      return;
+    }
+
     try {
       setApprovingId(id);
       const res = await apiClient.post(`/bank/dashboard/collections/${id}/approve`);
 
-      if (res.data?.success) {
-        Alert.alert('Success', 'Collection approved');
+      if (res && res.data && res.data.success) {
+        Alert.alert('Success', 'Collection approved successfully');
         fetchData();
+      } else {
+        Alert.alert('Error', 'Failed to approve collection');
       }
     } catch (err) {
-      Alert.alert('Error', err.response?.data?.message || 'Failed to approve');
+      const userMessage = getErrorMessage(err);
+      logger.error('Approve error', { message: err.message });
+      Alert.alert('Error', userMessage);
     } finally {
       setApprovingId(null);
     }
@@ -714,6 +750,11 @@ export default function BankAdminDash() {
 
   // 🔥 REJECT COLLECTION
   const handleReject = async (id) => {
+    if (!id) {
+      Alert.alert('Error', 'Invalid collection ID');
+      return;
+    }
+
     if (!rejectReason.trim()) {
       Alert.alert('Error', 'Please enter rejection reason');
       return;
@@ -725,14 +766,18 @@ export default function BankAdminDash() {
         reason: rejectReason,
       });
 
-      if (res.data?.success) {
-        Alert.alert('Success', 'Collection rejected');
+      if (res && res.data && res.data.success) {
+        Alert.alert('Success', 'Collection rejected successfully');
         setReasonInputId(null);
         setRejectReason('');
         fetchData();
+      } else {
+        Alert.alert('Error', 'Failed to reject collection');
       }
     } catch (err) {
-      Alert.alert('Error', err.response?.data?.message || 'Failed to reject');
+      const userMessage = getErrorMessage(err);
+      logger.error('Reject error', { message: err.message });
+      Alert.alert('Error', userMessage);
     } finally {
       setRejectingId(null);
     }
@@ -888,7 +933,7 @@ export default function BankAdminDash() {
             {/* Collections List */}
             <FlatList
               data={unapprovedCollections}
-              keyExtractor={(item) => item.id.toString()}
+              keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
               contentContainerStyle={styles.listContainer}
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
@@ -900,98 +945,102 @@ export default function BankAdminDash() {
                   <Text style={styles.emptyText}>No pending approvals</Text>
                 </View>
               }
-              renderItem={({ item }) => (
-                <View style={styles.collectionItem}>
-                  {/* Collection Info */}
-                  <View style={styles.itemInfo}>
-                    <Text style={styles.loanNumber}>{item.loanNumber}</Text>
-                    <View style={styles.itemDetails}>
-                      <Text style={styles.detailText}>
-                        <Text style={{ fontWeight: '600' }}>Officer: </Text>
-                        {item.createdBy}
-                      </Text>
-                      <Text style={styles.detailText}>
-                        <Text style={{ fontWeight: '600' }}>Date: </Text>
-                        {item.visitDate}
-                      </Text>
-                    </View>
-                  </View>
+              renderItem={({ item }) => {
+                if (!item || !item.id) return null;
 
-                  {/* Amount */}
-                  <View style={styles.amountBox}>
-                    <Text style={styles.amount}>{formatCurrency(item.amount)}</Text>
-                  </View>
+                return (
+                  <View style={styles.collectionItem}>
+                    {/* Collection Info */}
+                    <View style={styles.itemInfo}>
+                      <Text style={styles.loanNumber}>{item.loanNumber || 'N/A'}</Text>
+                      <View style={styles.itemDetails}>
+                        <Text style={styles.detailText}>
+                          <Text style={{ fontWeight: '600' }}>Officer: </Text>
+                          {item.createdBy || 'N/A'}
+                        </Text>
+                        <Text style={styles.detailText}>
+                          <Text style={{ fontWeight: '600' }}>Date: </Text>
+                          {item.visitDate || 'N/A'}
+                        </Text>
+                      </View>
+                    </View>
 
-                  {/* Approval/Rejection Section */}
-                  {reasonInputId === item.id ? (
-                    // Rejection reason input
-                    <View style={styles.reasonInputSection}>
-                      <TextInput
-                        style={styles.reasonInput}
-                        placeholder="Enter rejection reason..."
-                        placeholderTextColor={colors.textMuted}
-                        value={rejectReason}
-                        onChangeText={setRejectReason}
-                        multiline
-                      />
-                      <TouchableOpacity
-                        style={[styles.submitBtn, { backgroundColor: colors.error }]}
-                        onPress={() => handleReject(item.id)}
-                        disabled={rejectingId === item.id}
-                        activeOpacity={0.7}
-                      >
-                        {rejectingId === item.id ? (
-                          <ActivityIndicator color="#ffffff" size="small" />
-                        ) : (
-                          <Text style={styles.submitBtnText}>Confirm Rejection</Text>
-                        )}
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.submitBtn, { backgroundColor: colors.textTertiary }]}
-                        onPress={() => {
-                          setReasonInputId(null);
-                          setRejectReason('');
-                        }}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.submitBtnText}>Cancel</Text>
-                      </TouchableOpacity>
+                    {/* Amount */}
+                    <View style={styles.amountBox}>
+                      <Text style={styles.amount}>{formatCurrency(item.amount)}</Text>
                     </View>
-                  ) : (
-                    // Approve/Reject buttons
-                    <View style={styles.actionButtons}>
-                      <TouchableOpacity
-                        style={[styles.btn, styles.approveBtn]}
-                        onPress={() => handleApprove(item.id)}
-                        disabled={approvingId === item.id}
-                        activeOpacity={0.7}
-                      >
-                        {approvingId === item.id ? (
-                          <ActivityIndicator color="#ffffff" size="small" />
-                        ) : (
-                          <>
-                            <Icon
-                              name="check-circle"
-                              size={normalize(16)}
-                              color="#ffffff"
-                            />
-                            <Text style={styles.btnText}>Approve</Text>
-                          </>
-                        )}
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.btn, styles.rejectBtn]}
-                        onPress={() => setReasonInputId(item.id)}
-                        disabled={approvingId === item.id}
-                        activeOpacity={0.6}
-                      >
-                        <Icon name="close-circle" size={normalize(16)} color={colors.error} />
-                        <Text style={[styles.btnText, styles.rejectBtnText]}>Reject</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
-              )}
+
+                    {/* Approval/Rejection Section */}
+                    {reasonInputId === item.id ? (
+                      // Rejection reason input
+                      <View style={styles.reasonInputSection}>
+                        <TextInput
+                          style={styles.reasonInput}
+                          placeholder="Enter rejection reason..."
+                          placeholderTextColor={colors.textMuted}
+                          value={rejectReason}
+                          onChangeText={setRejectReason}
+                          multiline
+                        />
+                        <TouchableOpacity
+                          style={[styles.submitBtn, { backgroundColor: colors.error }]}
+                          onPress={() => handleReject(item.id)}
+                          disabled={rejectingId === item.id}
+                          activeOpacity={0.7}
+                        >
+                          {rejectingId === item.id ? (
+                            <ActivityIndicator color="#ffffff" size="small" />
+                          ) : (
+                            <Text style={styles.submitBtnText}>Confirm Rejection</Text>
+                          )}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.submitBtn, { backgroundColor: colors.textTertiary }]}
+                          onPress={() => {
+                            setReasonInputId(null);
+                            setRejectReason('');
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.submitBtnText}>Cancel</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : (
+                      // Approve/Reject buttons
+                      <View style={styles.actionButtons}>
+                        <TouchableOpacity
+                          style={[styles.btn, styles.approveBtn]}
+                          onPress={() => handleApprove(item.id)}
+                          disabled={approvingId === item.id}
+                          activeOpacity={0.7}
+                        >
+                          {approvingId === item.id ? (
+                            <ActivityIndicator color="#ffffff" size="small" />
+                          ) : (
+                            <>
+                              <Icon
+                                name="check-circle"
+                                size={normalize(16)}
+                                color="#ffffff"
+                              />
+                              <Text style={styles.btnText}>Approve</Text>
+                            </>
+                          )}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.btn, styles.rejectBtn]}
+                          onPress={() => setReasonInputId(item.id)}
+                          disabled={approvingId === item.id}
+                          activeOpacity={0.6}
+                        >
+                          <Icon name="close-circle" size={normalize(16)} color={colors.error} />
+                          <Text style={[styles.btnText, styles.rejectBtnText]}>Reject</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                );
+              }}
             />
           </View>
         </View>

@@ -3,7 +3,8 @@ import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, TouchableOpa
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { vendorService, profileService } from '../context/Api';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Columns } from 'lucide-react-native';
+import logger from '../utils/logger';
+import { getErrorMessage } from '../utils/errorHandler';
 
 const { width } = Dimensions.get('screen');
 const guidelineBaseWidth = 375;
@@ -16,6 +17,7 @@ const normalize = (size) => Math.round((width / guidelineBaseWidth) * size);
 const space = {
   p4: normalize(4),
   p8: normalize(8),
+  p10: normalize(10),
   p12: normalize(12),
   p16: normalize(16),
   p20: normalize(20),
@@ -133,7 +135,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
 
-  // Reduced top padding (16→12), optimized bottom padding
   content: {
     paddingHorizontal: space.p16,
     paddingTop: space.p12,
@@ -156,24 +157,13 @@ const styles = StyleSheet.create({
   },
 
   /* ────────────────────── HEADER ────────────────────── */
-  // Reduced padding (28→24 top, 24→20 bottom), tighter internal spacing
   headerSection: {
     paddingHorizontal: space.p20,
     paddingTop: space.p20,
     paddingBottom: space.p20,
     marginBottom: space.p24,
     borderRadius: radius.lg,
-    overflow: 'hidden', // IMPORTANT
-  },
-
-  headerGradientOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: radius.lg,
-    opacity: 0.03,
+    overflow: 'hidden',
   },
 
   welcomeLabel: {
@@ -186,7 +176,6 @@ const styles = StyleSheet.create({
     padding: 4,
   },
 
-  // Reduced bottom margin (16→12)
   greetingContainer: {
     marginBottom: space.p12,
   },
@@ -240,7 +229,6 @@ const styles = StyleSheet.create({
   },
 
   /* ────────────────────── STATS GRID ────────────────────── */
-  // Reduced spacing (32→24) - still maintains hierarchy but more compact
   statsContainer: {
     marginBottom: space.p24,
   },
@@ -251,67 +239,6 @@ const styles = StyleSheet.create({
     color: colors.textTertiary,
     marginBottom: space.p8,
     letterSpacing: 0.4,
-  },
-
-  // Negative margin removed, proper spacing restored
-  horizontalMetricsScroll: {
-    marginHorizontal: normalize(-16),
-    paddingHorizontal: space.p16,
-    marginBottom: space.p16,
-  },
-
-  metricsRow: {
-    gap: space.p8,
-    paddingRight: space.p8,
-  },
-
-  // Optimized card height: 100-110px max, tighter padding
-  metricCard: {
-    minWidth: normalize(150),
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: space.p12,
-    justifyContent: 'space-between',
-    ...shadows.xs,
-    borderWidth: 1,
-    borderColor: colors.divider,
-    minHeight: normalize(100),
-  },
-
-  metricCardFocused: {
-    minWidth: normalize(180),
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: space.p12,
-    ...shadows.sm,
-    borderWidth: 1,
-    borderColor: colors.divider,
-    minHeight: normalize(100),
-  },
-
-  // Micro spacing: label to value reduced (8→4)
-  metricLabel: {
-    fontSize: fontSize.xs,
-    color: colors.textTertiary,
-    fontWeight: '500',
-    marginBottom: space.p4,
-    letterSpacing: 0.3,
-  },
-
-  metricValue: {
-    fontSize: fontSize['3xl'],
-    fontWeight: '600',
-    color: colors.textPrimary,
-    lineHeight: normalize(28),
-    marginBottom: space.p4,
-  },
-
-
-
-  trendText: {
-    fontSize: fontSize.xs,
-    fontWeight: '500',
-    color: colors.success,
   },
 
   metricsGrid: {
@@ -341,137 +268,46 @@ const styles = StyleSheet.create({
     lineHeight: normalize(32),
   },
 
-  metricAccent: {
-    width: normalize(4),
-    height: normalize(24),
-    borderRadius: radius.sm,
-    marginRight: space.p12,
-  },
-
-  /* ────────────────────── STAT CARDS ────────────────────── */
-  // Reduced gap (12→8) for tighter grouping
-  statsFullWidth: {
-    gap: space.p8,
-    marginBottom: space.p32,
-  },
-
-  // Premium Collections Card - Elevated Design
-  statCardCompact: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl, // Softer edges (16 instead of 12)
-    paddingHorizontal: space.p20, // Consistent horizontal padding
-    paddingVertical: space.p16, // Consistent vertical padding
-    minHeight: normalize(110), // Increased height for premium feel
-    justifyContent: 'space-between',
-    flexDirection: 'row',
+  /* ────────────────────── COLLECTIONS CONTAINER ────────────────────── */
+  collectionsContainer: {
     alignItems: 'center',
-    ...shadows.md, // Higher elevation shadow
+    justifyContent: 'center',
+    marginVertical: space.p16,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    paddingVertical: space.p24,
+    paddingHorizontal: space.p16,
+    marginBottom: space.p24,
+    ...shadows.xs,
     borderWidth: 1,
     borderColor: colors.divider,
   },
 
-  statCardCompactFocused: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    paddingHorizontal: space.p20,
-    paddingVertical: space.p16,
-    minHeight: normalize(110),
-    justifyContent: 'space-between',
+  collectionsValueWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    ...shadows.md,
-    borderWidth: 2,
-    borderColor: colors.primary + '30', // Light glow/outline around card
-  },
-
-  statCardCompactLeft: {
-    flex: 1,
     justifyContent: 'center',
-    paddingRight: space.p16, // Micro spacing between label and icon
+    columnGap: 0,
+    marginBottom: space.p8,
   },
 
-  statCardIconBar: {
-    width: normalize(6), // Slightly thicker
-    height: normalize(64), // Taller accent bar
-    borderRadius: radius.sm,
-    marginRight: space.p16,
-    // Rounded corners on accent bar with subtle glow
-    overflow: 'hidden',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: normalize(4) },
-    shadowOpacity: 0.15,
-    shadowRadius: normalize(8),
-    elevation: 3,
-  },
-
-  statIconCompact: {
-    width: normalize(56), // Increased icon size (44→56)
-    height: normalize(56),
-    borderRadius: radius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingRight: 4
-    // Icon background with slight transparency (handled in component)
-  },
-
-  statValueCompact: {
-    fontSize: normalize(60),   // Super-large value
-    fontWeight: '600',         // Bold for impact
+  collectionsValue: {
+    fontSize: normalize(56),
+    fontWeight: '500',
     color: colors.primary,
-    lineHeight: normalize(72), // Adjust line height
-    letterSpacing: 2,         // Slight tighter
-    textShadowColor: '#00000033', // subtle shadow
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
+    lineHeight: normalize(60),
+    paddingLeft: -40
   },
 
-  statLabelCompact: {
-    fontSize: fontSize.xs,
-    color: colors.textTertiary, // Muted complementary color
-    fontWeight: '600', // Semi-bold font weight (500→600)
-    marginTop: space.p4, // Micro spacing (p2→p4)
-    letterSpacing: 0.5, // Slight letter spacing on label
+  collectionsLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: '500',
+    color: colors.textTertiary,
+    textAlign: 'center',
+    letterSpacing: 0.3,
   },
 
-  collectionsContainer: {
-  alignItems: 'center',
-  justifyContent: 'center',
-  marginVertical: space.p16,
-  backgroundColor: colors.surface,
-  borderRadius: radius.lg,
-  paddingVertical: space.p24,
-  paddingHorizontal: space.p16,
-  marginBottom: space.p24,
-  ...shadows.xs,
-  borderWidth: 1,
-  borderColor: colors.divider,
-},
-
-collectionsValueWrapper: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  justifyContent: 'center',
-  columnGap: 0,
-  marginBottom: space.p8,
-},
-
-collectionsValue: {
-  fontSize: normalize(56),
-  fontWeight: '500',
-  color: colors.primary,
-  lineHeight: normalize(60),
-  paddingLeft: -40
-},
-
-collectionsLabel: {
-  fontSize: fontSize.sm,
-  fontWeight: '500',
-  color: colors.textTertiary,
-  textAlign: 'center',
-  letterSpacing: 0.3,
-},
-  /* ────────────────────── TABLE / OFFICERS ────────────────────── */
-  // Increased spacing between major sections (32–40pt): 32 maintained
+  /* ────────────────────── SECTION ────────────────────── */
   section: {
     marginBottom: space.p32,
   },
@@ -489,13 +325,6 @@ collectionsLabel: {
     color: colors.textTertiary,
     marginBottom: space.p8,
     letterSpacing: 0.4,
-  },
-
-  sectionSubtitle: {
-    fontSize: fontSize.xs,
-    fontWeight: '500',
-    color: colors.textTertiary,
-    marginTop: space.p2,
   },
 
   searchFilterContainer: {
@@ -524,18 +353,6 @@ collectionsLabel: {
     paddingHorizontal: space.p8,
   },
 
-  filterButton: {
-    width: normalize(40),
-    height: normalize(40),
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...shadows.xs,
-  },
-
   tableCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -545,7 +362,6 @@ collectionsLabel: {
     ...shadows.xs,
   },
 
-  // Table header with minimal styling
   tableHeader: {
     flexDirection: 'row',
     paddingVertical: space.p12,
@@ -562,7 +378,6 @@ collectionsLabel: {
     letterSpacing: 0.3,
   },
 
-  // Optimized row height: padding reduced (12→10), minHeight (56→48)
   tableRow: {
     flexDirection: 'row',
     paddingVertical: space.p10,
@@ -589,7 +404,6 @@ collectionsLabel: {
     fontWeight: '400',
   },
 
-  // Reduced size: 36→32px, micro spacing: margin (12→8)
   avatarPlaceholder: {
     width: normalize(32),
     height: normalize(32),
@@ -623,7 +437,6 @@ collectionsLabel: {
     color: colors.textTertiary,
     marginTop: space.p2,
     fontWeight: '400',
-
   },
 
   onlineIndicator: {
@@ -720,100 +533,6 @@ collectionsLabel: {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// REUSABLE METRIC CARD COMPONENT
-// ─────────────────────────────────────────────────────────────────────────────
-
-const MetricCard = ({ label, value, icon, color, trend, comparison, accentColor }) => {
-  const [isHovered, setIsHovered] = useState(false);
-
-  return (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPressIn={() => setIsHovered(true)}
-      onPressOut={() => setIsHovered(false)}
-      style={[
-        styles.metricCard,
-        isHovered && { transform: [{ scale: 1.02 }] },
-      ]}
-    >
-      <View>
-        <Text style={styles.metricLabel}>{label}</Text>
-        <Text style={styles.metricValue}>{value}</Text>
-      </View>
-      {trend && (
-        <View style={styles.metricTrend}>
-          <Icon name="trending-up" size={normalize(12)} color={colors.success} />
-          <Text style={styles.trendText}>{trend}</Text>
-        </View>
-      )}
-    </TouchableOpacity>
-  );
-};
-
-// ─────────────────────────────────────────────────────────────────────────────
-// COMPACT STAT CARD WITH ACCENT BAR
-// ─────────────────────────────────────────────────────────────────────────────
-
-const CompactStatCard = ({ label, value, icon, accentColor }) => {
-  const [isPressed, setIsPressed] = useState(false);
-  const scaleAnim = useState(new Animated.Value(1))[0];
-
-  const handlePressIn = () => {
-    setIsPressed(true);
-    Animated.timing(scaleAnim, {
-      toValue: 0.98,
-      duration: 120,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    setIsPressed(false);
-    Animated.timing(scaleAnim, {
-      toValue: 1,
-      duration: 150,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  return (
-    <Animated.View
-      style={{
-        transform: [{ scale: scaleAnim }],
-      }}
-    >
-      <TouchableOpacity
-        activeOpacity={0.95}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        style={[
-          styles.statCardCompact,
-          isPressed && styles.statCardCompactFocused, // Light glow/outline on press
-          isPressed && {
-            backgroundColor: colors.surfaceInset, // Highlighted background on press
-          },
-        ]}
-      >
-        <View style={styles.statCardCompactLeft}>
-          <Text style={styles.statValueCompact}>{value}</Text>
-          <Text style={styles.statLabelCompact}>{label}</Text>
-        </View>
-        <View
-          style={[
-            styles.statIconCompact,
-            {
-              backgroundColor: accentColor + '18', // Slightly more opaque for better icon visibility
-            },
-          ]}
-        >
-          <Icon name={icon} size={normalize(24)} color={accentColor} />
-        </View>
-      </TouchableOpacity>
-    </Animated.View>
-  );
-};
-
-// ─────────────────────────────────────────────────────────────────────────────
 // COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -837,48 +556,71 @@ export default function VendorAdminDash() {
   }, [fadeAnim]);
 
   const fetchDashboardData = async () => {
+    let isMounted = true;
     try {
       setLoading(true);
       setError(null);
 
       try {
         const profileRes = await profileService.getProfile();
-        setFirstName(profileRes.data.firstName || 'User');
-        setLastName(profileRes.data.lastName || '');
+        if (isMounted && profileRes && profileRes.data) {
+          setFirstName(profileRes.data.firstName || 'User');
+          setLastName(profileRes.data.lastName || '');
+        }
       } catch (err) {
-        console.warn('Profile fetch error:', err.message);
-        setFirstName('User');
-        setLastName('');
+        if (isMounted) {
+          logger.warn('Profile fetch error', { message: err.message });
+          setFirstName('User');
+          setLastName('');
+        }
       }
 
       try {
         const statsRes = await vendorService.getDashboardStats();
-        setStats(statsRes.data || {});
+        if (isMounted) {
+          setStats(statsRes && statsRes.data ? statsRes.data : {});
+        }
       } catch (err) {
-        console.warn('Stats error:', err.message);
-        setStats({});
+        if (isMounted) {
+          logger.warn('Stats error', { message: err.message });
+          setStats({});
+        }
       }
 
       try {
         const officersRes = await vendorService.getAllFieldOfficers();
-        if (Array.isArray(officersRes.data)) {
-          setOfficers(officersRes.data);
-        } else if (officersRes.data && typeof officersRes.data === 'object') {
-          setOfficers(Object.values(officersRes.data).flat());
-        } else {
-          setOfficers([]);
+        if (isMounted) {
+          let safeOfficers = [];
+          if (Array.isArray(officersRes?.data)) {
+            safeOfficers = officersRes.data;
+          } else if (officersRes?.data && typeof officersRes.data === 'object') {
+            const values = Object.values(officersRes.data);
+            safeOfficers = Array.isArray(values[0]) ? values.flat() : values;
+          }
+          setOfficers(safeOfficers);
         }
       } catch (err) {
-        console.warn('Officers error:', err.message);
-        setOfficers([]);
+        if (isMounted) {
+          logger.warn('Officers error', { message: err.message });
+          setOfficers([]);
+        }
       }
 
-      setLoading(false);
+      if (isMounted) {
+        setLoading(false);
+      }
     } catch (err) {
-      setError('Failed to load dashboard data');
-      setLoading(false);
-      console.error('Fetch error:', err.message);
+      if (isMounted) {
+        const userMessage = getErrorMessage(err);
+        setError(userMessage);
+        setLoading(false);
+        logger.error('Fetch error', { message: err.message });
+      }
     }
+
+    return () => {
+      isMounted = false;
+    };
   };
 
   const getDateDay = () => currentDate.getDate();
@@ -1034,10 +776,12 @@ export default function VendorAdminDash() {
                   <FlatList
                     data={officers}
                     keyExtractor={(item) =>
-                      item.id?.toString() || Math.random().toString()
+                      item?.id?.toString() || Math.random().toString()
                     }
                     scrollEnabled={false}
                     renderItem={({ item, index }) => {
+                      if (!item) return null;
+
                       const pendingCount = item.pendingCount || item.pending || 0;
                       const isLast = index === officers.length - 1;
 

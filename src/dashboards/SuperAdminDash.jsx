@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-
+import logger from '../utils/logger';
+import { getErrorMessage } from '../utils/errorHandler';
 
 const { width } = Dimensions.get('screen');
 const guidelineBaseWidth = 375;
@@ -52,20 +53,43 @@ export default function SuperAdminDash() {
   });
 
   useEffect(() => {
-    fetchStats();
+    if (apiClient) {
+      fetchStats();
+    }
   }, [apiClient]);
 
   const fetchStats = async () => {
+    let isMounted = true;
     try {
       setLoading(true);
       const response = await apiClient.get('/admin/dashboard/stats');
-      setStats(response.data || stats);
+      
+      if (isMounted && response && response.data) {
+        setStats({
+          totalBanks: response.data.totalBanks || 0,
+          totalVendors: response.data.totalVendors || 0,
+          totalBankAdmin: response.data.totalBankAdmin || 0,
+          totalVendorAdmin: response.data.totalVendorAdmin || 0,
+          totalFieldExecutives: response.data.totalFieldExecutives || 0,
+          activeVendors: Array.isArray(response.data.activeVendors) ? response.data.activeVendors : [],
+          activeBanks: Array.isArray(response.data.activeBanks) ? response.data.activeBanks : [],
+        });
+      }
     } catch (error) {
-      console.error('Fetch stats error:', error.message);
-      Alert.alert('Error', 'Failed to load statistics');
+      if (isMounted) {
+        const userMessage = getErrorMessage(error);
+        logger.error('Fetch stats error', { message: error.message });
+        Alert.alert('Error', userMessage);
+      }
     } finally {
-      setLoading(false);
+      if (isMounted) {
+        setLoading(false);
+      }
     }
+
+    return () => {
+      isMounted = false;
+    };
   };
 
   const handleRefresh = async () => {
@@ -95,26 +119,26 @@ export default function SuperAdminDash() {
     try {
       if (modalType === 'bank' && formData.bank.bankName) {
         await apiClient.post('/super/banks', formData.bank);
-        Alert.alert('Success', 'Bank created');
+        Alert.alert('Success', 'Bank created successfully');
         setFormData(prev => ({ ...prev, bank: { bankName: '' } }));
       } else if (modalType === 'vendor' && formData.vendor.name && formData.vendor.bankId) {
         await apiClient.post('/super/vendor', { ...formData.vendor, bankId: parseInt(formData.vendor.bankId) });
-        Alert.alert('Success', 'Vendor created');
+        Alert.alert('Success', 'Vendor created successfully');
         setFormData(prev => ({ ...prev, vendor: { bankId: '', name: '' } }));
       } else if (modalType === 'bankAdmin') {
         const data = { ...formData.bankAdmin, bankId: parseInt(formData.bankAdmin.bankId) };
         await apiClient.post('/super/bank-admins', data);
-        Alert.alert('Success', 'Bank Admin created');
+        Alert.alert('Success', 'Bank Admin created successfully');
         setFormData(prev => ({ ...prev, bankAdmin: { bankId: '', firstName: '', lastName: '', username: '', email: '', password: '', phone: '', location: '', organization: '' } }));
       } else if (modalType === 'vendorAdmin') {
         const data = { ...formData.vendorAdmin, vendorId: parseInt(formData.vendorAdmin.vendorId) };
         await apiClient.post('/super/vendor-admins', data);
-        Alert.alert('Success', 'Vendor Admin created');
+        Alert.alert('Success', 'Vendor Admin created successfully');
         setFormData(prev => ({ ...prev, vendorAdmin: { vendorId: '', firstName: '', lastName: '', username: '', email: '', password: '', phone: '', location: '', organization: '' } }));
       } else if (modalType === 'fos') {
         const data = { ...formData.fos, bankId: parseInt(formData.fos.bankId), vendorId: parseInt(formData.fos.vendorId) };
         await apiClient.post('/super/fos', data);
-        Alert.alert('Success', 'Field Officer created');
+        Alert.alert('Success', 'Field Officer created successfully');
         setFormData(prev => ({ ...prev, fos: { firstName: '', lastName: '', username: '', email: '', password: '', phone: '', location: '', organization: '', bankId: '', vendorId: '' } }));
       } else {
         Alert.alert('Error', 'Please fill all required fields');
@@ -124,11 +148,18 @@ export default function SuperAdminDash() {
       closeModal();
       fetchStats();
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to create');
+      const userMessage = getErrorMessage(error);
+      logger.error('Create entity error', { message: error.message });
+      Alert.alert('Error', userMessage);
     }
   };
 
   const sendNotification = async () => {
+    if (!formData.notification.title || !formData.notification.message) {
+      Alert.alert('Error', 'Please fill all fields');
+      return;
+    }
+
     try {
       await apiClient.post('/notifications/broadcast', null, {
         params: {
@@ -136,11 +167,13 @@ export default function SuperAdminDash() {
           message: formData.notification.message,
         },
       });
-      Alert.alert('Success', 'Notification sent');
+      Alert.alert('Success', 'Notification sent to all users');
       setFormData(prev => ({ ...prev, notification: { title: '', message: '' } }));
       closeModal();
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to send');
+      const userMessage = getErrorMessage(error);
+      logger.error('Send notification error', { message: error.message });
+      Alert.alert('Error', userMessage);
     }
   };
 
@@ -188,8 +221,6 @@ export default function SuperAdminDash() {
   return (
     <View style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-
-
         {loading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#2563eb" />
@@ -427,8 +458,6 @@ export default function SuperAdminDash() {
   );
 }
 
-
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -439,6 +468,12 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: normalize(20),
     paddingTop: normalize(24),
+  },
+
+  loadingContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: normalize(48),
   },
 
   /* ================= STATS ================= */
@@ -476,6 +511,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+
+  statCardContent: {},
 
   statInfo: {
     flex: 1,
@@ -780,4 +817,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: normalize(16),
   },
+
+  overviewSection: {},
+  setupSection: {},
 });

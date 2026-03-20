@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import apiClient from './ApiClient';
+import logger from '../utils/logger';
+import { getErrorMessage } from '../utils/errorHandler';
 
 const AuthContext = createContext();
 
@@ -11,7 +13,71 @@ export function AuthProvider({ children }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    bootstrapAsync();
+    // FIX: isMounted is now properly scoped inside useEffect so the
+    // cleanup function can set it to false when the component unmounts.
+    let isMounted = true;
+
+    const bootstrap = async () => {
+      try {
+        setLoading(true);
+        const token = await AsyncStorage.getItem('authToken');
+
+        if (!token) {
+          logger.debug('No cached token found');
+          if (isMounted) {
+            setIsAuthenticated(false);
+            setUser(null);
+            setLoading(false);
+          }
+          return;
+        }
+
+        logger.debug('Found cached token, validating');
+
+        if (!validateToken(token)) {
+          logger.debug('Token invalid or expired, clearing auth');
+          await clearAuth();
+          if (isMounted) setLoading(false);
+          return;
+        }
+
+        logger.debug('Token structure valid');
+
+        const isValid = await verifyTokenWithBackend(token);
+        if (!isValid) {
+          logger.debug('Token verification failed, clearing auth');
+          await clearAuth();
+          if (isMounted) setLoading(false);
+          return;
+        }
+
+        const userData = decodeToken(token);
+        if (userData) {
+          if (isMounted) {
+            setUser(userData);
+            setIsAuthenticated(true);
+            logger.debug('User authenticated');
+          }
+        } else {
+          logger.debug('Failed to decode token');
+          await clearAuth();
+        }
+      } catch (err) {
+        logger.error('Bootstrap error', { message: err.message });
+        await clearAuth();
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    bootstrap();
+
+    // FIX: Proper cleanup — this now actually runs on unmount
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   /**
@@ -20,40 +86,45 @@ export function AuthProvider({ children }) {
   const validateToken = (token) => {
     try {
       if (!token || typeof token !== 'string') {
-        console.warn('⚠️ Invalid token format');
+        logger.warn('Invalid token format');
         return false;
       }
 
       const parts = token.split('.');
       if (parts.length !== 3) {
-        console.warn('⚠️ Invalid JWT structure');
+        logger.warn('Invalid JWT structure');
         return false;
       }
 
       const payload = parts[1];
       const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-      const decoded = JSON.parse(atob(base64));
+      let decoded;
 
-      // Check expiry
+      try {
+        decoded = JSON.parse(atob(base64));
+      } catch (parseErr) {
+        logger.warn('Token decode failed');
+        return false;
+      }
+
       if (decoded.exp) {
         const expiryTime = decoded.exp * 1000;
         const now = Date.now();
 
         if (now >= expiryTime) {
-          console.warn('⚠️ Token expired:', new Date(expiryTime).toISOString());
+          logger.warn('Token expired');
           return false;
         }
 
-        // Warn if token expiring soon (within 5 minutes)
         const timeUntilExpiry = expiryTime - now;
         if (timeUntilExpiry < 5 * 60 * 1000) {
-          console.warn('⚠️ Token expiring soon in:', Math.round(timeUntilExpiry / 1000), 'seconds');
+          logger.warn('Token expiring soon');
         }
       }
 
       return true;
     } catch (err) {
-      console.error('❌ Token validation error:', err.message);
+      logger.error('Token validation error', { message: err.message });
       return false;
     }
   };
@@ -63,7 +134,13 @@ export function AuthProvider({ children }) {
    */
   const decodeToken = (token) => {
     try {
+      if (!token || typeof token !== 'string') {
+        return null;
+      }
+
       const payload = token.split('.')[1];
+      if (!payload) return null;
+
       const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
       const decoded = JSON.parse(atob(base64));
 
@@ -76,7 +153,7 @@ export function AuthProvider({ children }) {
         exp: decoded.exp,
       };
     } catch (err) {
-      console.error('❌ Token decode error:', err.message);
+      logger.error('Token decode error', { message: err.message });
       return null;
     }
   };
@@ -86,22 +163,21 @@ export function AuthProvider({ children }) {
    */
   const verifyTokenWithBackend = async (token) => {
     try {
-      // Test if token is valid by making a simple API call
       const response = await apiClient.get('/profile', {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      if (response.status === 200) {
-        console.log('✅ Token verified with backend');
+      if (response && response.status === 200) {
+        logger.debug('Token verified with backend');
         return true;
       }
     } catch (err) {
       if (err.response?.status === 401) {
-        console.warn('⚠️ Token rejected by backend (401 Unauthorized)');
+        logger.warn('Token rejected by backend');
       } else if (err.response?.status === 403) {
-        console.warn('⚠️ Token forbidden by backend (403 Forbidden)');
+        logger.warn('Token forbidden by backend');
       } else {
-        console.error('❌ Backend verification error:', err.message);
+        logger.error('Backend verification failed', { message: err.message });
       }
       return false;
     }
@@ -117,64 +193,9 @@ export function AuthProvider({ children }) {
       setUser(null);
       setIsAuthenticated(false);
       setError(null);
-      console.log('✅ Auth cleared from storage');
+      logger.debug('Auth cleared from storage');
     } catch (err) {
-      console.error('❌ Clear auth error:', err);
-    }
-  };
-
-  /**
-   * Bootstrap: Check if user was previously logged in
-   */
-  const bootstrapAsync = async () => {
-    try {
-      setLoading(true);
-      const token = await AsyncStorage.getItem('authToken');
-
-      if (!token) {
-        console.log('ℹ️ No cached token found');
-        setIsAuthenticated(false);
-        setUser(null);
-        setLoading(false);
-        return;
-      }
-
-      console.log('🔍 Found cached token, validating...');
-
-      // Step 1: Validate token structure and expiry
-      if (!validateToken(token)) {
-        console.log('❌ Token invalid or expired, clearing auth');
-        await clearAuth();
-        setLoading(false);
-        return;
-      }
-
-      console.log('✅ Token structure valid');
-
-      // Step 2: Verify token with backend
-      const isValid = await verifyTokenWithBackend(token);
-      if (!isValid) {
-        console.log('❌ Token verification failed, clearing auth');
-        await clearAuth();
-        setLoading(false);
-        return;
-      }
-
-      // Step 3: Decode and set user
-      const userData = decodeToken(token);
-      if (userData) {
-        setUser(userData);
-        setIsAuthenticated(true);
-        console.log('✅ User authenticated:', userData.email);
-      } else {
-        console.log('❌ Failed to decode token');
-        await clearAuth();
-      }
-    } catch (err) {
-      console.error('❌ Bootstrap error:', err.message);
-      await clearAuth();
-    } finally {
-      setLoading(false);
+      logger.error('Clear auth error', { message: err.message });
     }
   };
 
@@ -186,15 +207,22 @@ export function AuthProvider({ children }) {
       setLoading(true);
       setError(null);
 
-      console.log('🔐 Attempting login for:', email);
+      if (!email || !password) {
+        const userMessage = 'Please enter both email and password';
+        setError(userMessage);
+        throw new Error(userMessage);
+      }
 
-      // API: POST /auth/signin
-      const response = await apiClient.post('/auth/signin', { 
-        email, 
+      logger.debug('Login attempt');
+
+      const response = await apiClient.post('/auth/signin', {
+        email,
         password,
       });
 
-      console.log('📦 Login response:', response.data);
+      if (!response || !response.data) {
+        throw new Error('Invalid response from server');
+      }
 
       const { token } = response.data;
 
@@ -202,29 +230,25 @@ export function AuthProvider({ children }) {
         throw new Error('No token in response');
       }
 
-      // Validate token before storing
       if (!validateToken(token)) {
         throw new Error('Invalid token received from server');
       }
 
-      // Store token
       await AsyncStorage.setItem('authToken', token);
       await AsyncStorage.setItem('userEmail', email);
 
-      // Decode and set user
       const userData = decodeToken(token);
       if (userData) {
         setUser(userData);
         setIsAuthenticated(true);
-        console.log('✅ Login successful:', email);
+        logger.debug('Login successful');
       } else {
         throw new Error('Failed to decode token');
       }
     } catch (err) {
-      const errorMsg = err.response?.data?.message || err.message || 'Login failed';
-      setError(errorMsg);
-      console.error('❌ Login error:', errorMsg);
-      console.error('❌ Full error:', err);
+      const userMessage = getErrorMessage(err);
+      setError(userMessage);
+      logger.error('Login error', { message: err.message });
       throw err;
     } finally {
       setLoading(false);
@@ -236,21 +260,17 @@ export function AuthProvider({ children }) {
    */
   const logout = async () => {
     try {
-      // API: POST /auth/logout (non-critical - errors are suppressed)
       try {
         await apiClient.post('/auth/logout');
-        console.log('✅ Logout API call successful');
+        logger.debug('Logout API call successful');
       } catch (err) {
-        // Suppress error - logout should succeed even if API fails
-        console.warn('⚠️ Logout API call failed (non-critical):', err.message);
+        logger.warn('Logout API call failed (non-critical)');
       }
 
-      // Always clear auth regardless of API response
       await clearAuth();
-      console.log('✅ Logout successful');
+      logger.debug('Logout completed');
     } catch (err) {
-      console.error('❌ Logout error:', err.message);
-      // Force clear even if error occurs
+      logger.error('Logout error', { message: err.message });
       await clearAuth();
     }
   };
@@ -259,7 +279,7 @@ export function AuthProvider({ children }) {
    * Force re-authentication
    */
   const forceReauth = async () => {
-    console.log('🔄 Forcing re-authentication...');
+    logger.debug('Forcing re-authentication');
     await clearAuth();
   };
 
@@ -273,8 +293,7 @@ export function AuthProvider({ children }) {
         login,
         logout,
         forceReauth,
-        apiClient, // ✅ Exported for use in components (e.g., AddressListModal)
-        bootstrapAsync,
+        apiClient,
         validateToken,
         decodeToken,
       }}

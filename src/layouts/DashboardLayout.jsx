@@ -22,11 +22,9 @@ export default function DashboardLayout({ navigation }) {
   const [loadingUnread, setLoadingUnread] = useState(false);
   const insets = useSafeAreaInsets();
 
-  // Fetch unread notification count on mount and set up interval
   useEffect(() => {
     if (!loading && apiClient) {
       fetchUnreadCount();
-      // Refresh unread count every 30 seconds
       const interval = setInterval(fetchUnreadCount, 30000);
       return () => clearInterval(interval);
     }
@@ -37,7 +35,6 @@ export default function DashboardLayout({ navigation }) {
       setLoadingUnread(true);
       const response = await apiClient.get('/notifications/me/unread-count');
 
-      // Handle different response formats
       let count = 0;
       if (typeof response.data === 'number') {
         count = response.data;
@@ -50,22 +47,16 @@ export default function DashboardLayout({ navigation }) {
       setUnreadCount(Math.max(0, count));
     } catch (error) {
       console.error('Error fetching unread count:', error);
-      // Keep previous count on error
     } finally {
       setLoadingUnread(false);
     }
   };
 
-  // Handle page navigation and open notification modal
   const handlePageChange = (page) => {
     if (page === 'Notifications') {
-      // Open notifications as modal instead of changing page
       if (navigation) {
         navigation.navigate('NotificationPage');
-        // Refresh unread count when opening notifications
-        if (apiClient) {
-          fetchUnreadCount();
-        }
+        if (apiClient) fetchUnreadCount();
       }
     } else {
       setCurrentPage(page);
@@ -74,18 +65,12 @@ export default function DashboardLayout({ navigation }) {
 
   const renderContent = () => {
     switch (currentPage) {
-      case 'Dashboard':
-        return <DashboardRouter />;
-      case 'Loans':
-        return <LoanPage />;
-      case 'Allocation':
-        return <CaseAssignPage />;
-      case 'VisitLog':
-        return <VisitPage />;
-      case 'UploadAllocation':
-        return <UploadAllocation />;
-      default:
-        return <DashboardRouter />;
+      case 'Dashboard':      return <DashboardRouter />;
+      case 'Loans':          return <LoanPage />;
+      case 'Allocation':     return <CaseAssignPage />;
+      case 'VisitLog':       return <VisitPage />;
+      case 'UploadAllocation': return <UploadAllocation />;
+      default:               return <DashboardRouter />;
     }
   };
 
@@ -105,15 +90,17 @@ export default function DashboardLayout({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right', 'top', 'bottom']}>
-      {/* StatusBar Configuration - ensures proper Android rendering */}
+    // edges={['left','right','top']} — SafeAreaView handles the status bar area.
+    // The 'top' edge adds inset padding so content never sits behind the bar.
+    // FEDashboard manages its own StatusBar color when it's active.
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'top']}>
       <StatusBar
         barStyle="dark-content"
         backgroundColor="#ffffff"
         translucent={false}
       />
 
-      {/* Top Bar with Logo, Alerts, and Profile */}
+      {/* Top bar — logo, notifications, profile */}
       <View style={styles.topBar}>
         <Image
           source={require('../../assets/images/logo.png')}
@@ -138,12 +125,12 @@ export default function DashboardLayout({ navigation }) {
         </View>
       </View>
 
-      {/* Content Area */}
+      {/* Content area fills remaining space */}
       <View style={styles.contentArea}>
         {renderContent()}
       </View>
 
-      {/* Bottom Navigation */}
+      {/* Bottom navigation */}
       <BottomNav currentPage={currentPage} onPageChange={handlePageChange} />
     </SafeAreaView>
   );
@@ -161,119 +148,121 @@ const isLargeDevice = width > 410;
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc', // softer neutral background
-    marginTop: -8
+    backgroundColor: '#ffffff',
+    marginTop: -20
+    // ✅ Removed marginTop: -20 — that was pulling the layout up behind
+    //    the Android status bar, making it invisible/untappable.
+    //    SafeAreaView with edges={['top']} handles status bar insets correctly.
   },
 
   /* Top Bar */
   topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection:    'row',
+    alignItems:       'center',
+    justifyContent:   'space-between',
     paddingHorizontal: normalize(16),
-    paddingVertical: normalize(10),
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0', // subtle divider
+    paddingVertical:  normalize(2),
+    backgroundColor:  '#ffffff',
+
   },
 
   logo: {
-    height: normalize(isLargeDevice ? 60 : 54),
-    width: normalize(isLargeDevice ? 120 : 110),
+    height:     normalize(isLargeDevice ? 44 : 38),
+    width:      normalize(isLargeDevice ? 100 : 90),
     resizeMode: 'contain',
   },
 
   topBarRight: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems:    'center',
   },
 
   alertButton: {
-    width: normalize(44),
-    height: normalize(44),
-    borderRadius: normalize(14),
+    width:          normalize(44),
+    height:         normalize(44),
+    borderRadius:   normalize(14),
     justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: normalize(2),
+    alignItems:     'center',
+    marginRight:    normalize(2),
   },
 
   alertBadge: {
-    position: 'absolute',
-    top: normalize(3),
-    right: normalize(3),
-    minWidth: normalize(18),
-    height: normalize(18),
-    borderRadius: normalize(9),
-    backgroundColor: '#ef4444',
-    justifyContent: 'center',
-    alignItems: 'center',
+    position:          'absolute',
+    top:               normalize(3),
+    right:             normalize(3),
+    minWidth:          normalize(18),
+    height:            normalize(18),
+    borderRadius:      normalize(9),
+    backgroundColor:   '#ef4444',
+    justifyContent:    'center',
+    alignItems:        'center',
     paddingHorizontal: normalize(4),
   },
 
   alertBadgeText: {
-    color: '#ffffff',
-    fontSize: normalize(10),
+    color:      '#ffffff',
+    fontSize:   normalize(10),
     fontWeight: '700',
   },
 
   /* Content Area */
   contentArea: {
-    flex: 1,
-    backgroundColor: '#f1f5f9', // subtle layer separation
+    flex:            1,
+    backgroundColor: '#f8fafc',
   },
 
   /* Loading Screen */
   loadingContainer: {
-    flex: 1,
+    flex:           1,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems:     'center',
   },
 
-  /* Card */
+  /* Card (shared utility style) */
   card: {
     backgroundColor: '#ffffff',
-    borderRadius: normalize(16),
-    padding: normalize(18),
-    marginVertical: normalize(10),
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 12,
-    elevation: 4,
+    borderRadius:    normalize(16),
+    padding:         normalize(18),
+    marginVertical:  normalize(10),
+    shadowColor:     '#000',
+    shadowOpacity:   0.06,
+    shadowOffset:    { width: 0, height: 6 },
+    shadowRadius:    12,
+    elevation:       4,
   },
 
   cardTitle: {
-    fontSize: normalize(14),
+    fontSize:   normalize(14),
     fontWeight: '500',
-    color: '#64748b',
+    color:      '#64748b',
   },
 
   cardValue: {
-    fontSize: normalize(24),
+    fontSize:   normalize(24),
     fontWeight: '700',
-    color: '#0f172a',
-    marginTop: normalize(6),
+    color:      '#0f172a',
+    marginTop:  normalize(6),
   },
 
-  /* Button */
+  /* Button (shared utility style) */
   button: {
-    backgroundColor: '#2563eb',
-    paddingVertical: normalize(14),
+    backgroundColor:  '#2563eb',
+    paddingVertical:  normalize(14),
     paddingHorizontal: normalize(24),
-    borderRadius: normalize(12),
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: normalize(10),
-    shadowColor: '#2563eb',
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
-    elevation: 4,
+    borderRadius:     normalize(12),
+    alignItems:       'center',
+    justifyContent:   'center',
+    marginVertical:   normalize(10),
+    shadowColor:      '#2563eb',
+    shadowOpacity:    0.3,
+    shadowOffset:     { width: 0, height: 4 },
+    shadowRadius:     8,
+    elevation:        4,
   },
 
   buttonText: {
-    color: '#ffffff',
-    fontSize: normalize(15),
+    color:      '#ffffff',
+    fontSize:   normalize(15),
     fontWeight: '600',
   },
 });

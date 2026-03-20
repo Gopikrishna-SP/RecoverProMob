@@ -638,7 +638,8 @@ const confirmSubmit = async () => {
     const failedUsers = [];
 
     // Submit assignments for each user
-    for (const [userId, cases] of Object.entries(assignments)) {
+    for (const [userIdKey, cases] of Object.entries(assignments)) {
+  const userId = Number(userIdKey);
       const allocationIds = cases.map(c => c.id);
 
       try {
@@ -885,7 +886,7 @@ const confirmSubmit = async () => {
                             onPress={() => removeAssignment(user.id, caseItem.id)}
                             activeOpacity={0.7}
                           >
-                            <Icon name="trash-2" size={14} color="#dc2626" />
+                            <Icon name="delete-outline" size={14} color="#dc2626" />
                           </TouchableOpacity>
                         </View>
                       ))}

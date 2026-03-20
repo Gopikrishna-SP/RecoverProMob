@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
@@ -17,6 +17,8 @@ import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { useAuth } from '../context/AuthContext';
+import logger from '../utils/logger';
+import { getErrorMessage } from '../utils/errorHandler';
 
 import CaseDetailModal from '../screens/CaseDetailModal';
 import AddressListModal from '../screens/AddressListModal';
@@ -32,6 +34,21 @@ const BASE_WIDTH = 375;
 const getDeviceWidth = () => Math.min(SCREEN_WIDTH, SCREEN_HEIGHT);
 const scale = (size) => (getDeviceWidth() / BASE_WIDTH) * size;
 const normalize = (size) => Math.round(scale(size));
+
+// ==========================
+// COLLAPSIBLE HEADER CONSTANTS
+// ==========================
+const HEADER_HEIGHT = normalize(170);
+
+// ==========================
+// CARD SNAP CONSTANTS
+// ==========================
+// WelcomeHeader gradient (~181px) + DragHandle container (~24px)
+// Tweak this value if a green sliver is still visible after first snap
+const HEADER_FULL_HEIGHT = normalize(242); // header ~205 + dragHandle container ~24
+
+// card padding (16) + header section + grid + address + button + marginBottom (16) ≈ 240px
+const CARD_HEIGHT = normalize(240);
 
 // ==========================
 // 8PT DESIGN SYSTEM
@@ -84,14 +101,12 @@ const ELEVATION = {
 };
 
 // ==========================
-// UNIFIED COLOR PALETTE (ProfilePage + FEDashboard)
+// UNIFIED COLOR PALETTE
 // ==========================
 const colors = {
-  // Primary Colors
   primary: '#475569',
   primaryLight: '#eff6ff',
-  
-  // Status Colors
+
   success: '#16a34a',
   successLight: '#ecfdf5',
   error: '#ef4444',
@@ -100,28 +115,148 @@ const colors = {
   warningLight: '#fef3c7',
   info: '#3b82f6',
   infoLight: '#eff6ff',
-  
-  // Text Colors
+
   textPrimary: '#0f172a',
   textSecondary: '#475569',
   textTertiary: '#94a3b8',
   textDisabled: '#cbd5e1',
-  
-  // Background Colors
+
   background: '#f1f5f9',
   surface: '#ffffff',
-  
-  // Border Colors
+
   border: '#e5e7eb',
   borderLight: '#f1f5f9',
-  
-  // Admin/Role Colors
+
   adminRed: '#ef4444',
   foGreen: '#10b981',
   vendorAmber: '#f59e0b',
   defaultGreen: '#16a34a',
 };
 
+// ==========================
+// DEBOUNCE UTILITY
+// ==========================
+function debounce(fn, delay) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delay);
+  };
+}
+
+// ==========================
+// TYPEWRITER HOOK
+// ==========================
+function useTypewriter(text, speed = 60) {
+  const [displayed, setDisplayed] = useState('');
+  useEffect(() => {
+    setDisplayed('');
+    let i = 0;
+    const interval = setInterval(() => {
+      setDisplayed(text.slice(0, i + 1));
+      i++;
+      if (i >= text.length) clearInterval(interval);
+    }, speed);
+    return () => clearInterval(interval);
+  }, [text]);
+  return displayed;
+}
+
+// ==========================
+// WELCOME HEADER COMPONENT
+// ==========================
+function WelcomeHeader({ firstName, currentDate }) {
+  // FIX #2 & #10 — greeting computed once via useMemo, typewriter only on name
+  const greeting = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning,';
+    if (hour < 18) return 'Good afternoon,';
+    return 'Good evening,';
+  }, []);
+
+  const nameText = useTypewriter(firstName, 80);
+
+  const dateDay = currentDate.getDate();
+  const dateMonthYear = (() => {
+    const options = { month: 'short', year: 'numeric' };
+    const monthYear = currentDate.toLocaleDateString('en-IN', options);
+    const day = currentDate.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase();
+    return `${monthYear} · ${day}`;
+  })();
+
+  return (
+    <LinearGradient
+      colors={['#00A550', '#009845']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
+      style={styles.headerSection}
+    >
+      <View>
+        <Text style={styles.welcomeLabel}>{greeting}</Text>
+      </View>
+      <View style={styles.greetingContainer}>
+        <Text style={styles.greetingText}>{nameText}</Text>
+        <Text style={styles.greetingSubtitle}>
+          Here's what's happening with your assignments
+        </Text>
+      </View>
+      <View style={styles.dateTimeContainer}>
+        <View style={styles.dateInfo}>
+          <Text style={styles.dateNumber}>{dateDay}</Text>
+          <Text style={styles.dateLabel}>{dateMonthYear}</Text>
+        </View>
+        <View style={styles.dateIconContainer}>
+          <Icon name="calendar-outline" size={normalize(24)} color="#ffffff" />
+        </View>
+      </View>
+    </LinearGradient>
+  );
+}
+
+// ==========================
+// SEARCH BAR COMPONENT
+// ==========================
+function SearchBar({ searchQuery, setSearchQuery, searchFocused, setSearchFocused, searchAnim }) {
+  return (
+    <Animated.View
+      style={[
+        styles.searchInputWrapper,
+        {
+          borderColor: searchAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: ['#e2e8f0', colors.primary],
+          }),
+        },
+      ]}
+    >
+      <Icon
+        name="magnify"
+        size={normalize(20)}
+        color={searchFocused ? colors.primary : colors.textTertiary}
+      />
+      <TextInput
+        style={styles.searchInput}
+        placeholder="Search by name, ID, loan, phone..."
+        placeholderTextColor={colors.textTertiary}
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        onFocus={() => {
+          setSearchFocused(true);
+          Animated.timing(searchAnim, { toValue: 1, duration: 200, useNativeDriver: false }).start();
+        }}
+        onBlur={() => {
+          setSearchFocused(false);
+          Animated.timing(searchAnim, { toValue: 0, duration: 200, useNativeDriver: false }).start();
+        }}
+        clearButtonMode="while-editing"
+      />
+    </Animated.View>
+  );
+}
+
+// ==========================
+// MAIN DASHBOARD
+// ==========================
 export default function FEDashboard() {
   const { apiClient } = useAuth();
   const [cases, setCases] = useState([]);
@@ -133,8 +268,23 @@ export default function FEDashboard() {
   const [currentDate] = useState(new Date());
   const [firstName, setFirstName] = useState('User');
   const [lastName, setLastName] = useState('');
+
   const searchAnim = useRef(new Animated.Value(0)).current;
   const cardAnimationsRef = useRef({});
+
+  // FIX #7 — debounced search
+  const debouncedSearch = useRef(
+    debounce((query, allCases) => {
+      const lower = query.toLowerCase();
+      const filtered = allCases.filter((item) =>
+        item.borrowerName?.toLowerCase().includes(lower) ||
+        item.caseId?.toLowerCase().includes(lower) ||
+        item.loanNumber?.toLowerCase().includes(lower) ||
+        item.phone?.toLowerCase().includes(lower)
+      );
+      setFilteredCases(filtered);
+    }, 300)
+  ).current;
 
   // Modal states
   const [caseDetailVisible, setCaseDetailVisible] = useState(false);
@@ -145,138 +295,73 @@ export default function FEDashboard() {
   const [selectedAddress, setSelectedAddress] = useState(null);
 
   useEffect(() => {
-    fetchCases();
-    fetchUserProfile();
+    if (apiClient) {
+      fetchCases();
+      fetchUserProfile();
+    }
   }, [apiClient]);
 
+  // FIX #7 — trigger debounced search on query or cases change
   useEffect(() => {
-    handleSearch(searchQuery);
+    debouncedSearch(searchQuery, cases);
   }, [searchQuery, cases]);
 
   const fetchUserProfile = async () => {
     try {
       if (!apiClient) return;
       const response = await apiClient.get('/profile');
-      setFirstName(response.data.firstName || 'User');
-      setLastName(response.data.lastName || '');
+      if (response && response.data) {
+        setFirstName(response.data.firstName || 'User');
+        setLastName(response.data.lastName || '');
+      }
     } catch (err) {
-      console.warn('Profile fetch error:', err.message);
+      logger.warn('Profile fetch error', { message: err.message });
       setFirstName('User');
       setLastName('');
     }
   };
 
   const fetchCases = async () => {
+    let isMounted = true;
     try {
       setLoading(true);
       setError(null);
 
-      if (!apiClient) {
-        throw new Error('API client not configured');
-      }
+      if (!apiClient) throw new Error('API client not configured');
 
       const response = await apiClient.get('/fe/dashboard/cases');
-      const caseData = Array.isArray(response.data) ? response.data : [];
+      if (!isMounted) return;
 
-      console.log('✅ Cases fetched:', caseData.length);
-      setCases(caseData);
-      setFilteredCases(caseData);
+      const caseData = Array.isArray(response?.data) ? response.data : [];
 
       if (caseData.length === 0) {
-        setError('No cases found');
+        setError('No cases assigned to you yet');
+      } else {
+        setError(null);
       }
+
+      setCases(caseData);
+      setFilteredCases(caseData);
     } catch (err) {
-      console.error('❌ Error fetching cases:', err);
-      setError(err.response?.data?.message || 'Failed to fetch cases');
+      if (isMounted) {
+        const userMessage = getErrorMessage(err);
+        logger.error('Error fetching cases', { message: err.message });
+        setError(userMessage);
+      }
     } finally {
-      setLoading(false);
+      if (isMounted) setLoading(false);
     }
+    return () => { isMounted = false; };
   };
 
-  const handleSearch = (query) => {
-    const lower = query.toLowerCase();
-    const filtered = cases.filter((item) => {
-      return (
-        item.borrowerName?.toLowerCase().includes(lower) ||
-        item.caseId?.toLowerCase().includes(lower) ||
-        item.loanNumber?.toLowerCase().includes(lower) ||
-        item.phone?.toLowerCase().includes(lower)
-      );
-    });
-    setFilteredCases(filtered);
-  };
-
-  const openCaseDetail = (caseItem) => {
-    setSelectedCase(caseItem);
-    setCaseDetailVisible(true);
-  };
-
-  const openAddressList = (caseItem) => {
-    setSelectedCase(caseItem);
-    setAddressListVisible(true);
-  };
-
-  const handleAddressSelected = (address) => {
-    setSelectedAddress(address);
-    setAddressListVisible(false);
-    setMapModalVisible(true);
-  };
-
-  const handleMapSubmit = (mapData) => {
-    console.log('📍 Map data received:', mapData);
-    setMapModalVisible(false);
-    if (mapData && mapData.address) {
-      setSelectedAddress(mapData.address);
-    }
-    setTimeout(() => {
-      setVisitDetailsVisible(true);
-    }, 400);
-  };
-
-  const handleVisitSubmit = async (visitData) => {
-    try {
-      const formData = new FormData();
-      formData.append('caseId', visitData.caseId);
-      formData.append('loanNumber', visitData.loanNumber);
-      formData.append('borrowerName', visitData.borrowerName);
-      formData.append('address', visitData.address);
-      formData.append('visitStatus', visitData.visitStatus);
-      formData.append('remarks', visitData.remarks);
-      formData.append('gpsLatitude', visitData.gps.latitude);
-      formData.append('gpsLongitude', visitData.gps.longitude);
-      formData.append('gpsAccuracy', visitData.gps.accuracy);
-      formData.append('gpsAltitude', visitData.gps.altitude);
-      formData.append('gpsTimestamp', visitData.gps.timestamp);
-      formData.append('visitedAt', visitData.visitedAt);
-
-      if (visitData.photo) {
-        formData.append('photo', {
-          uri: visitData.photo.uri,
-          type: visitData.photo.type || 'image/jpeg',
-          name: visitData.photo.filename || `visit_${Date.now()}.jpg`,
-        });
-      }
-
-      const response = await apiClient.post('/fe/cases/visit', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-
-      console.log('✅ Visit submitted:', response.data);
-      Alert.alert('Success', 'Visit details submitted successfully');
-      setVisitDetailsVisible(false);
-      fetchCases();
-    } catch (err) {
-      console.error('❌ Submit error:', err);
-      Alert.alert('Error', err.response?.data?.message || 'Failed to submit visit');
-    }
-  };
-
-  const getStatusConfig = (status) => {
+  // FIX #6 — normalize status before lookup
+  const getStatusConfig = (rawStatus) => {
+    const status = (rawStatus || '').toLowerCase();
     const configs = {
-      visited: { backgroundColor: colors.successLight, textColor: colors.foGreen, icon: 'check-circle' },
-      assigned: { backgroundColor: colors.warningLight, textColor: colors.vendorAmber, icon: 'alert-circle' },
-      pending: { backgroundColor: '#fce7f3', textColor: '#be185d', icon: 'clock' },
-      inprogress: { backgroundColor: colors.infoLight, textColor: colors.primary, icon: 'progress-clock' },
+      visited:    { backgroundColor: colors.successLight, textColor: colors.foGreen,     icon: 'check-circle'    },
+      assigned:   { backgroundColor: colors.warningLight, textColor: colors.vendorAmber, icon: 'alert-circle'    },
+      pending:    { backgroundColor: '#fce7f3',           textColor: '#be185d',          icon: 'clock'           },
+      inprogress: { backgroundColor: colors.infoLight,    textColor: colors.primary,     icon: 'progress-clock'  },
     };
     return configs[status] || configs.inprogress;
   };
@@ -290,61 +375,164 @@ export default function FEDashboard() {
 
   const onCardPress = (anim, callback) => {
     Animated.sequence([
-      Animated.timing(anim, {
-        toValue: 1,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-      Animated.timing(anim, {
-        toValue: 0,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      if (callback) callback();
-    });
+      Animated.timing(anim, { toValue: 1, duration: 80, useNativeDriver: true }),
+      Animated.timing(anim, { toValue: 0, duration: 80, useNativeDriver: true }),
+    ]).start(() => { if (callback) callback(); });
   };
 
-  const getDateDay = () => currentDate.getDate();
-
-  const getDateMonthYear = () => {
-    const options = { month: 'short', year: 'numeric' };
-    const monthYear = currentDate.toLocaleDateString('en-IN', options);
-    const day = currentDate.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase();
-    return `${monthYear} · ${day}`;
+  const openCaseDetail = (caseItem) => {
+    setSelectedCase(caseItem);
+    setCaseDetailVisible(true);
   };
 
-  const getTimeGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
+  const openAddressList = (caseItem) => {
+    setSelectedCase(caseItem);
+    setAddressListVisible(true);
   };
 
-  const WelcomeHeader = () => (
-    <LinearGradient
-      colors={['#00A550', '#009845']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={styles.headerSection}
-    >
-      <View><Text style={styles.welcomeLabel}>{getTimeGreeting()}</Text></View>
-      <View style={styles.greetingContainer}>
-        <Text style={styles.greetingText}>{firstName}</Text>
-        <Text style={styles.greetingSubtitle}>
-          Here's what's happening with your assignments
-        </Text>
-      </View>
-      <View style={styles.dateTimeContainer}>
-        <View style={styles.dateInfo}>
-          <Text style={styles.dateNumber}>{getDateDay()}</Text>
-          <Text style={styles.dateLabel}>{getDateMonthYear()}</Text>
+  // FIX #8 — modal transition with delay
+  const handleAddressSelected = (address) => {
+    setSelectedAddress(address);
+    setAddressListVisible(false);
+    setTimeout(() => setMapModalVisible(true), 300);
+  };
+
+  const handleMapSubmit = (mapData) => {
+    setMapModalVisible(false);
+    if (mapData && mapData.address) setSelectedAddress(mapData.address);
+    setTimeout(() => setVisitDetailsVisible(true), 300);
+  };
+
+  const handleVisitSubmit = async (visitData) => {
+    if (!visitData || !visitData.caseId || !visitData.loanNumber) {
+      Alert.alert('Error', 'Invalid visit data. Please try again.');
+      return;
+    }
+    try {
+      const formData = new FormData();
+      formData.append('caseId', visitData.caseId);
+      formData.append('loanNumber', visitData.loanNumber);
+      formData.append('borrowerName', visitData.borrowerName || '');
+      formData.append('address', visitData.address || '');
+      formData.append('visitStatus', visitData.visitStatus || '');
+      formData.append('remarks', visitData.remarks || '');
+      formData.append('gpsLatitude', visitData.gps?.latitude || 0);
+      formData.append('gpsLongitude', visitData.gps?.longitude || 0);
+      formData.append('gpsAccuracy', visitData.gps?.accuracy || 0);
+      formData.append('gpsAltitude', visitData.gps?.altitude || 0);
+      formData.append('gpsTimestamp', visitData.gps?.timestamp || '');
+      formData.append('visitedAt', visitData.visitedAt || new Date().toISOString());
+
+      if (visitData.photo && typeof visitData.photo === 'object') {
+        formData.append('photo', {
+          uri: visitData.photo.uri,
+          type: visitData.photo.type || 'image/jpeg',
+          name: visitData.photo.filename || `visit_${Date.now()}.jpg`,
+        });
+      }
+
+      const response = await apiClient.post('/fe/cases/visit', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      if (response && response.data) {
+        Alert.alert('Success', 'Visit details submitted successfully');
+        setVisitDetailsVisible(false);
+        fetchCases();
+      } else {
+        Alert.alert('Error', 'Failed to submit visit details');
+      }
+    } catch (err) {
+      const userMessage = getErrorMessage(err);
+      logger.error('Submit error', { message: err.message });
+      Alert.alert('Error', userMessage);
+    }
+  };
+
+  // data[0] = HEADER → WelcomeHeader + DragHandle (scrolls away, goes behind cards)
+  // data[1] = SEARCH → SearchBar (sticky, pinned by stickyHeaderIndices={[1]})
+  // data[2+] = cases → CaseCards
+  //
+  // KEY INSIGHT: stickyHeaderIndices counts from data[0], NOT from ListHeaderComponent.
+  // By keeping WelcomeHeader IN the data array (not in ListHeaderComponent), it scrolls
+  // as a normal item and visually slides behind the sticky search bar + cards.
+  const listData = useMemo(
+    () => [
+      { type: 'HEADER', id: '__header__' },
+      { type: 'SEARCH', id: '__search__' },
+      ...filteredCases,
+    ],
+    [filteredCases]
+  );
+
+  // Explicit snap positions so both header collapse + card advance are pixel-perfect:
+  // • [0] = HEADER_FULL_HEIGHT  → first scroll snaps header fully off screen
+  // • [n] = HEADER_FULL_HEIGHT + n * CARD_HEIGHT  → each subsequent scroll = exactly 1 card
+  const snapOffsets = useMemo(() => {
+    const offsets = [HEADER_FULL_HEIGHT];
+    for (let i = 0; i < filteredCases.length; i++) {
+      offsets.push(HEADER_FULL_HEIGHT + i * CARD_HEIGHT);
+    }
+    return offsets;
+  }, [filteredCases.length]);
+
+  const renderItem = useCallback(({ item }) => {
+    if (item.type === 'HEADER') {
+      return (
+        <>
+          <WelcomeHeader firstName={firstName} currentDate={currentDate} />
+          <View style={styles.dragHandleContainer}>
+            <View style={styles.dragHandle} />
+          </View>
+        </>
+      );
+    }
+    if (item.type === 'SEARCH') {
+      return (
+        <View style={styles.stickySearchOuter}>
+          <SearchBar
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            searchFocused={searchFocused}
+            setSearchFocused={setSearchFocused}
+            searchAnim={searchAnim}
+          />
         </View>
-        <View style={styles.dateIconContainer}>
-          <Icon name="calendar-outline" size={normalize(24)} color="#ffffff" />
+      );
+    }
+    return (
+      <CaseCardItem
+        caseItem={item}
+        onPressDetail={() => openCaseDetail(item)}
+        onPressAddresses={() => openAddressList(item)}
+        getStatusConfig={getStatusConfig}
+        cardAnim={getCardAnimation(item._id)}
+        onCardPress={onCardPress}
+      />
+    );
+  }, [searchQuery, searchFocused, searchAnim, firstName, currentDate, filteredCases]);
+
+  const ListFooterComponent = () => (
+    <>
+      {error && filteredCases.length === 0 && (
+        <View style={styles.errorBox}>
+          <Icon name="alert-circle" size={normalize(18)} color={colors.error} />
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={fetchCases} activeOpacity={0.7}>
+            <Icon name="refresh" size={normalize(16)} color={colors.surface} />
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
         </View>
-      </View>
-    </LinearGradient>
+      )}
+      {!error && filteredCases.length === 0 && (
+        <View style={styles.emptyCard}>
+          <Icon name="inbox-outline" size={normalize(48)} color={colors.textTertiary} />
+          <Text style={styles.emptyText}>
+            {searchQuery ? 'No cases match your search' : 'No cases found'}
+          </Text>
+        </View>
+      )}
+    </>
   );
 
   if (loading) {
@@ -358,103 +546,41 @@ export default function FEDashboard() {
 
   return (
     <>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
+      <StatusBar barStyle="dark-content" backgroundColor="#00A550" translucent={false} />
       <View style={styles.container}>
-        <ScrollView
-          style={styles.scrollView}
+        <FlatList
+          data={listData}
+          renderItem={renderItem}
+          keyExtractor={(item) =>
+            item.type === 'HEADER'
+              ? '__header__'
+              : item.type === 'SEARCH'
+              ? '__search__'
+              : item._id?.toString() || item.loanNumber
+          }
+
+          stickyHeaderIndices={[1]}
+
+          // SMOOTH COLLAPSE + SPRING SNAP — fast deceleration snaps to nearest offset
+          decelerationRate="fast"
+
+          // EXPLICIT SNAP POSITIONS:
+          //   offset[0] = HEADER_FULL_HEIGHT  → first flick collapses header entirely
+          //   offset[n] = HEADER_FULL_HEIGHT + n*CARD_HEIGHT  → one full card per scroll
+          snapToOffsets={snapOffsets}
+
+          // PREMIUM FEEL — no rubber-band bounce
+          bounces={false}
+
+          ListFooterComponent={<ListFooterComponent />}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          removeClippedSubviews
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
-          {/* Header */}
-          <WelcomeHeader />
-
-          {/* Search */}
-          <View style={styles.searchSection}>
-            <Animated.View
-              style={[
-                styles.searchInputWrapper,
-                {
-                  borderColor: searchAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ['#eef2f7', colors.primary],
-                  }),
-                },
-              ]}
-            >
-              <Icon
-                name="magnify"
-                size={normalize(20)}
-                color={searchFocused ? colors.primary : colors.textTertiary}
-              />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search by name, ID, loan, phone..."
-                placeholderTextColor={colors.textTertiary}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onFocus={() => {
-                  setSearchFocused(true);
-                  Animated.timing(searchAnim, {
-                    toValue: 1,
-                    duration: 200,
-                    useNativeDriver: false,
-                  }).start();
-                }}
-                onBlur={() => {
-                  setSearchFocused(false);
-                  Animated.timing(searchAnim, {
-                    toValue: 0,
-                    duration: 200,
-                    useNativeDriver: false,
-                  }).start();
-                }}
-                clearButtonMode="while-editing"
-              />
-            </Animated.View>
-          </View>
-
-          {/* Error State */}
-          {error && filteredCases.length === 0 && (
-            <View style={styles.errorBox}>
-              <Icon name="alert-circle" size={normalize(18)} color={colors.error} />
-              <Text style={styles.errorText}>{error}</Text>
-              <TouchableOpacity
-                style={styles.retryBtn}
-                onPress={fetchCases}
-                activeOpacity={0.7}
-              >
-                <Icon name="refresh" size={normalize(16)} color={colors.surface} />
-                <Text style={styles.retryText}>Retry</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* Cases List */}
-          {filteredCases.length === 0 && !error ? (
-            <View style={styles.emptyCard}>
-              <Icon
-                name="inbox-outline"
-                size={normalize(48)}
-                color={colors.textTertiary}
-              />
-              <Text style={styles.emptyText}>
-                {searchQuery ? 'No cases match your search' : 'No cases found'}
-              </Text>
-            </View>
-          ) : (
-            filteredCases.map((caseItem) => (
-              <CaseCardItem
-                key={caseItem.loanNumber}
-                caseItem={caseItem}
-                onPressDetail={() => openCaseDetail(caseItem)}
-                onPressAddresses={() => openAddressList(caseItem)}
-                getStatusConfig={getStatusConfig}
-                cardAnim={getCardAnimation(caseItem._id)}
-                onCardPress={onCardPress}
-              />
-            ))
-          )}
-        </ScrollView>
+          contentContainerStyle={styles.listContent}
+          scrollEventThrottle={16}
+          style={styles.flatList}
+        />
       </View>
 
       {/* Modals */}
@@ -465,7 +591,7 @@ export default function FEDashboard() {
         onAddressSelect={(address) => {
           setCaseDetailVisible(false);
           setSelectedAddress(address);
-          setMapModalVisible(true);
+          setTimeout(() => setMapModalVisible(true), 300);
         }}
       />
 
@@ -495,14 +621,13 @@ export default function FEDashboard() {
   );
 }
 
-function CaseCardItem({
-  caseItem,
-  onPressDetail,
-  onPressAddresses,
-  getStatusConfig,
-  cardAnim,
-  onCardPress,
-}) {
+// ==========================
+// CASE CARD COMPONENT
+// ==========================
+function CaseCardItem({ caseItem, onPressDetail, onPressAddresses, getStatusConfig, cardAnim, onCardPress }) {
+  if (!caseItem) return null;
+
+  // FIX #6 — status normalized inside getStatusConfig
   const statusConfig = getStatusConfig(caseItem.status);
 
   return (
@@ -511,36 +636,36 @@ function CaseCardItem({
         style={[
           styles.caseCard,
           {
-            transform: [
-              {
-                scale: cardAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [1, 0.98],
-                }),
-              },
-            ],
+            transform: [{
+              // FIX #3 — scale 0.96 instead of 0.98 for cleaner press feedback
+              scale: cardAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [1, 0.96],
+              }),
+            }],
           },
         ]}
       >
         <View style={styles.cardHeader}>
           <View style={styles.titleGroup}>
-            <Text style={styles.cardTitle}>{caseItem.borrowerName}</Text>
-            <Text style={styles.cardSubtitle}>{caseItem.loanNumber}</Text>
+            <Text style={styles.cardTitle}>{caseItem.borrowerName || 'N/A'}</Text>
+            <Text style={styles.cardSubtitle}>{caseItem.loanNumber || 'N/A'}</Text>
           </View>
           <View style={[styles.statusBadge, { backgroundColor: statusConfig.backgroundColor }]}>
             <Icon name={statusConfig.icon} size={normalize(12)} color={statusConfig.textColor} />
             <Text style={[styles.statusText, { color: statusConfig.textColor }]}>
-              {caseItem.status}
+              {(caseItem.status || 'N/A').toUpperCase()}
             </Text>
           </View>
         </View>
 
         <View style={styles.detailsGrid}>
-          <DetailItem icon="currency-inr" label="Amount" value={caseItem.loanAmount || '₹0'} />
-          <DetailItem icon="phone" label="Phone" value={caseItem.phone || 'N/A'} />
-          <DetailItem icon="map-marker" label="Location" value={caseItem.location || 'N/A'} />
+          <DetailItem icon="currency-inr" label="Amount"   value={caseItem.loanAmount || '₹0'} />
+          <DetailItem icon="phone"        label="Phone"    value={caseItem.phone || 'N/A'}     />
+          <DetailItem icon="map-marker"   label="Location" value={caseItem.location || 'N/A'}  />
         </View>
 
+        {/* FIX #9 — minHeight on address box */}
         <View style={styles.addressBox}>
           <Icon name="home" size={normalize(16)} color={colors.textSecondary} />
           <Text style={styles.addressText} numberOfLines={2}>
@@ -549,19 +674,16 @@ function CaseCardItem({
         </View>
 
         <View style={styles.actionButtons}>
-          <ActionButton
-            icon="arrow-right"
-            label="Visit"
-            onPress={onPressAddresses}
-            variant="primary"
-          />
-
+          <ActionButton icon="arrow-right" label="Visit" onPress={onPressAddresses} variant="primary" />
         </View>
       </Animated.View>
     </TouchableOpacity>
   );
 }
 
+// ==========================
+// DETAIL ITEM
+// ==========================
 function DetailItem({ icon, label, value }) {
   return (
     <View style={styles.detailItem}>
@@ -570,30 +692,24 @@ function DetailItem({ icon, label, value }) {
       </View>
       <View style={styles.detailContent}>
         <Text style={styles.detailLabel}>{label}</Text>
-        <Text style={styles.detailValue} numberOfLines={1}>
-          {value}
-        </Text>
+        <Text style={styles.detailValue} numberOfLines={1}>{value}</Text>
       </View>
     </View>
   );
 }
 
+// ==========================
+// ACTION BUTTON
+// ==========================
 function ActionButton({ icon, label, onPress, variant = 'primary' }) {
   const isPrimary = variant === 'primary';
   return (
     <TouchableOpacity
-      style={[
-        styles.actionButton,
-        isPrimary ? styles.actionButtonPrimary : styles.actionButtonSecondary,
-      ]}
+      style={[styles.actionButton, isPrimary ? styles.actionButtonPrimary : styles.actionButtonSecondary]}
       onPress={onPress}
       activeOpacity={0.75}
     >
-      <Icon
-        name={icon}
-        size={normalize(16)}
-        color={isPrimary ? colors.surface : colors.primary}
-      />
+      <Icon name={icon} size={normalize(16)} color={isPrimary ? colors.surface : colors.primary} />
       <Text style={[styles.actionButtonText, isPrimary && styles.actionButtonTextPrimary]}>
         {label}
       </Text>
@@ -602,48 +718,74 @@ function ActionButton({ icon, label, onPress, variant = 'primary' }) {
 }
 
 // ==========================
-// ENTERPRISE STYLES
-// ==========================
-// ==========================
-// FEDASH – MODERN COMPACT UI
+// STYLES
 // ==========================
 const { width } = Dimensions.get('screen');
-const guidelineBaseWidth = 375;
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
-  },
-
-  scrollView: {
-    flex: 1,
-  },
-
-  scrollContent: {
-    paddingTop: normalize(16),
-    paddingBottom: normalize(32),
+    backgroundColor: '#f1f5f9',
+    // NOTE: overflow:hidden is intentionally removed — it breaks stickyHeaderIndices
   },
 
   /* =========================
-     HEADER
+     WELCOME HEADER
+     zIndex: 1 — sits below sticky search bar (zIndex 50)
+     so it slides visually behind it as the user scrolls
   ========================= */
 
   headerSection: {
     paddingHorizontal: normalize(20),
     paddingTop: normalize(20),
     paddingBottom: normalize(20),
-    marginHorizontal: normalize(16),
-    marginBottom: normalize(60),
-    borderRadius: normalize(14),
-    overflow: 'hidden',
+    zIndex: 1,
+  },
+
+  /* =========================
+     DRAG HANDLE
+     Lives at the bottom of WelcomeHeader row, signals scrollability
+  ========================= */
+
+  dragHandleContainer: {
+    alignItems: 'center',
+    paddingVertical: normalize(10),
+    backgroundColor: '#009845',
+  },
+
+  dragHandle: {
+    width: normalize(36),
+    height: normalize(4),
+    borderRadius: normalize(2),
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+  },
+
+  /* =========================
+     STICKY SEARCH BAR
+     data[1] pinned by stickyHeaderIndices={[1]}
+     zIndex 50 + elevation 10 → paints above WelcomeHeader
+     as it slides behind on both iOS and Android
+  ========================= */
+
+  stickySearchOuter: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: normalize(16),
+    paddingVertical: normalize(10),
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    zIndex: 50,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.07,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 6,
   },
 
   welcomeLabel: {
     fontSize: normalize(11),
     color: 'rgba(255, 255, 255, 0.75)',
     fontWeight: '700',
-    marginBottom: normalize(8),
+    marginBottom: normalize(6),
     letterSpacing: 3,
     textTransform: 'uppercase',
   },
@@ -701,12 +843,17 @@ const styles = StyleSheet.create({
   },
 
   /* =========================
-     SEARCH
+     FLATLIST
   ========================= */
 
-  searchSection: {
-    paddingHorizontal: normalize(16),
-    marginBottom: normalize(16),
+  flatList: {
+    flex: 1,
+  },
+
+  listContent: {
+    paddingTop: normalize(12),
+    paddingBottom: normalize(32),
+    backgroundColor: '#f1f5f9',
   },
 
   searchInputWrapper: {
@@ -716,14 +863,13 @@ const styles = StyleSheet.create({
     borderRadius: normalize(12),
     backgroundColor: '#ffffff',
     paddingHorizontal: normalize(14),
-    borderWidth: 1,
-    borderColor: 'rgba(15,23,42,0.05)',
-
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
     shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOpacity: 0.04,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 4,
+    elevation: 1,
   },
 
   searchInput: {
@@ -740,13 +886,13 @@ const styles = StyleSheet.create({
 
   caseCard: {
     marginHorizontal: normalize(16),
-    marginBottom: normalize(16),
+    marginVertical: normalize(12),
+    minHeight: normalize(224),   // ensures snap interval stays aligned
     backgroundColor: '#ffffff',
     borderRadius: normalize(12),
     padding: normalize(16),
     borderWidth: 1,
     borderColor: 'rgba(15,23,42,0.05)',
-
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 2 },
@@ -856,6 +1002,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
     borderRadius: normalize(8),
     marginBottom: normalize(12),
+    minHeight: normalize(40),   // FIX #9
   },
 
   addressText: {
@@ -887,7 +1034,6 @@ const styles = StyleSheet.create({
 
   actionButtonPrimary: {
     backgroundColor: '#0AA550',
-
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 2 },
@@ -920,7 +1066,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f2f5f9',
+    backgroundColor: '#f1f5f9',
   },
 
   loadingText: {
@@ -939,7 +1085,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(15,23,42,0.05)',
-
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 2 },
@@ -964,7 +1109,6 @@ const styles = StyleSheet.create({
     borderRadius: normalize(12),
     borderLeftWidth: 3,
     borderLeftColor: '#dc2626',
-
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 2 },

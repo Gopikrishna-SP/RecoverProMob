@@ -7,6 +7,9 @@ import {
   Dimensions
 } from 'react-native';
 import { profileService } from '../context/Api';
+import logger from '../utils/logger';
+
+const FETCH_TIMEOUT = 10000; // 10 seconds
 
 export default function Profile() {
   const [profileData, setProfileData] = useState({
@@ -15,37 +18,81 @@ export default function Profile() {
     roles: [],
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetchProfile();
+    let isMounted = true;
+    
+    const fetchWithTimeout = async () => {
+      const timeoutId = setTimeout(() => {
+        if (isMounted) {
+          setError('Network timeout. Please check your connection.');
+          setLoading(false);
+          logger.error('Profile fetch timeout');
+        }
+      }, FETCH_TIMEOUT);
+
+      try {
+        const response = await profileService.getProfile();
+        clearTimeout(timeoutId);
+        
+        if (!isMounted) return;
+
+        if (!response || !response.data) {
+          setError('Unable to load profile. Please try again.');
+          logger.error('Profile API returned invalid response', { response });
+          setLoading(false);
+          return;
+        }
+
+        const roles = Array.isArray(response.data.roles)
+          ? response.data.roles
+          : response.data.roles instanceof Set
+            ? Array.from(response.data.roles)
+            : [];
+
+        const data = {
+          firstName: response.data.firstName || 'User',
+          lastName: response.data.lastName || 'Profile',
+          roles: Array.isArray(roles) ? roles : [],
+        };
+
+        setProfileData(data);
+        setError(null);
+      } catch (err) {
+        clearTimeout(timeoutId);
+        
+        if (!isMounted) return;
+
+        let userMessage = 'Unable to load profile. Please try again.';
+        
+        if (err.message === 'Network Error') {
+          userMessage = 'Network error. Please check your internet connection.';
+        } else if (err.response?.status >= 500) {
+          userMessage = 'Server error. Please try again later.';
+        } else if (err.code === 'ECONNABORTED') {
+          userMessage = 'Connection timeout. Please try again.';
+        }
+
+        setError(userMessage);
+        logger.error('Profile fetch error', { 
+          message: err.message,
+          status: err.response?.status,
+          code: err.code,
+        });
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchWithTimeout();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
-
-  const fetchProfile = async () => {
-    try {
-      setLoading(true);
-
-      // ✅ Use profileService instead of direct axios
-      const response = await profileService.getProfile();
-
-      const roles = Array.isArray(response.data.roles)
-        ? response.data.roles
-        : response.data.roles instanceof Set
-          ? Array.from(response.data.roles)
-          : [];
-
-      const data = {
-        firstName: response.data.firstName || 'User',
-        lastName: response.data.lastName || 'Profile',
-        roles: roles,
-      };
-
-      setProfileData(data);
-    } catch (err) {
-      console.error('Fetch error:', err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const roleDisplay =
     profileData.roles && profileData.roles.length > 0
@@ -58,6 +105,16 @@ export default function Profile() {
     return (
       <View style={styles.container}>
         <ActivityIndicator size="small" color="#00A550" />
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
       </View>
     );
   }
@@ -118,6 +175,21 @@ const styles = StyleSheet.create({
     fontSize: normalize(12),
     color: '#64748b',
     marginTop: normalize(4),
+  },
+
+  errorContainer: {
+    backgroundColor: '#fee2e2',
+    borderLeftWidth: 4,
+    borderLeftColor: '#dc2626',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+
+  errorText: {
+    color: '#7f1d1d',
+    fontSize: 12,
+    lineHeight: 16,
   },
 
   loadingContainer: {

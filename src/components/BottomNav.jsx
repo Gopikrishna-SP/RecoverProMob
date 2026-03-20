@@ -48,21 +48,16 @@ export default function BottomNav({ currentPage, onPageChange }) {
 
   // ✅ Filter navigation items based on user role
   const navItems = useMemo(() => {
-    console.log('👤 User roles:', user?.roles);
-    
     if (isFO(user?.roles)) {
       // 🔒 FO users: Only see Profile, Dashboard, and Visit
-      console.log('📍 FO user detected - showing limited navigation');
       return allNavItems.filter(item => 
         ['Profile', 'Dashboard', 'VisitLog'].includes(item.id)
       );
     } else if (isAdmin(user?.roles)) {
       // 🔓 ADMIN users: See all navigation items
-      console.log('👨‍💼 Admin user detected - showing full navigation');
       return allNavItems;
     } else {
       // Default: Show all items if role not recognized
-      console.warn('⚠️ User role not recognized, showing default navigation');
       return allNavItems;
     }
   }, [user?.roles]);

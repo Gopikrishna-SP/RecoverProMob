@@ -127,7 +127,7 @@ export default function AppUpdateModal({
 }) {
   // Log modal visibility changes
   useEffect(() => {
-    if (visible) {
+    if (visible && info) {
       logger.debug('Update modal shown', {
         version: info?.version,
         forceUpdate: info?.force_update,
@@ -142,10 +142,18 @@ export default function AppUpdateModal({
     }
   }, [error]);
 
-  // Safe error message
-  const safeError = errorHandler.handle(error);
+  // Validate progress value
+  const validProgress = typeof progress === 'number' && progress >= 0 && progress <= 1 
+    ? progress 
+    : 0;
 
-  const isForceUpdate = info?.force_update === true;
+  // Validate info object
+  const validInfo = info && typeof info === 'object' ? info : {};
+
+  // Safe error message
+  const safeError = error ? errorHandler.getErrorMessage(error) : null;
+
+  const isForceUpdate = validInfo?.force_update === true;
 
   return (
     <Modal visible={visible} transparent animationType="fade">
@@ -159,14 +167,14 @@ export default function AppUpdateModal({
             <Text style={styles.title}>Update Available</Text>
 
             {/* Message */}
-            {info?.message && (
-              <Text style={styles.message}>{info.message}</Text>
+            {validInfo?.message && typeof validInfo.message === 'string' && (
+              <Text style={styles.message}>{validInfo.message}</Text>
             )}
 
             {/* Version Info */}
-            {info?.version && (
+            {validInfo?.version && typeof validInfo.version === 'string' && (
               <Text style={styles.version}>
-                Version {info.version}
+                Version {validInfo.version}
                 {isForceUpdate && ' (Required Update)'}
               </Text>
             )}
@@ -183,7 +191,7 @@ export default function AppUpdateModal({
               <View style={styles.progressContainer}>
                 <ActivityIndicator size="large" color="#2563eb" />
                 <Text style={styles.progressText}>
-                  Downloading... {Math.round(progress * 100)}%
+                  Downloading... {Math.round(validProgress * 100)}%
                 </Text>
               </View>
             )}

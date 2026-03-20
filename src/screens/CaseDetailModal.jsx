@@ -276,21 +276,15 @@ export default function CaseDetailModal({
               />
               <Divider />
               <DetailRow
+                icon="bank"
+                label="POS (in Cr)"
+                value={displayData.posInCr != null ? displayData.posInCr.toString() : 'N/A'}
+              />
+              <Divider />
+              <DetailRow
                 icon="cash"
                 label="EMI"
                 value={`₹${displayData.emi || 0}`}
-              />
-              <Divider />
-              <DetailRow
-                icon="alert"
-                label="EMI Overdue"
-                value={`₹${displayData.emiOverdue || 0}`}
-              />
-              <Divider />
-              <DetailRow
-                icon="calculator"
-                label="EMI Due Count"
-                value={displayData.emiDueCount || 0}
               />
             </View>
 
@@ -336,37 +330,40 @@ export default function CaseDetailModal({
                 label="Location"
                 value={displayData.location || 'N/A'}
               />
-              {displayData.addressPriority1 && (
-                <>
-                  <Divider />
-                  <TouchableOpacity
-                    onPress={() =>
-                      onAddressSelect?.(displayData.addressPriority1)
-                    }
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.addressBox}>
-                      <Icon
-                        name="home"
-                        size={normalize(16)}
-                        color={colors.primary}
-                      />
-                      <View style={styles.addressContent}>
-                        <Text style={styles.addressLabel}>
-                          Primary Address
-                        </Text>
-                        <Text style={styles.addressText}>
-                          {displayData.addressPriority1}
-                        </Text>
+              {[
+                { key: 'addressPriority1', label: 'Address Priority 1' },
+                { key: 'addressPriority2', label: 'Address Priority 2' },
+                { key: 'addressPriority3', label: 'Address Priority 3' },
+                { key: 'addressPriority4', label: 'Address Priority 4' },
+              ].map(({ key, label }) =>
+                displayData[key] ? (
+                  <React.Fragment key={key}>
+                    <Divider />
+                    <TouchableOpacity
+                      onPress={() => onAddressSelect?.(displayData[key])}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.addressBox}>
+                        <Icon
+                          name="home"
+                          size={normalize(16)}
+                          color={colors.primary}
+                        />
+                        <View style={styles.addressContent}>
+                          <Text style={styles.addressLabel}>{label}</Text>
+                          <Text style={styles.addressText}>
+                            {displayData[key]}
+                          </Text>
+                        </View>
+                        <Icon
+                          name="chevron-right"
+                          size={normalize(20)}
+                          color={colors.textTertiary}
+                        />
                       </View>
-                      <Icon
-                        name="chevron-right"
-                        size={normalize(20)}
-                        color={colors.textTertiary}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </>
+                    </TouchableOpacity>
+                  </React.Fragment>
+                ) : null
               )}
             </View>
 
@@ -395,32 +392,22 @@ export default function CaseDetailModal({
             </View>
 
             {/* Additional Info */}
-            {(displayData.securitization || displayData.warrant) && (
-              <>
-                <View style={styles.sectionLabel}>
-                  <Text style={styles.sectionTitle}>Additional Details</Text>
-                </View>
-                <View style={styles.card}>
-                  {displayData.securitization && (
-                    <>
-                      <DetailRow
-                        icon="security"
-                        label="Securitization"
-                        value={displayData.securitization}
-                      />
-                      <Divider />
-                    </>
-                  )}
-                  {displayData.warrant && (
-                    <DetailRow
-                      icon="document-text"
-                      label="Warrant"
-                      value={displayData.warrant}
-                    />
-                  )}
-                </View>
-              </>
-            )}
+            <View style={styles.sectionLabel}>
+              <Text style={styles.sectionTitle}>Additional Details</Text>
+            </View>
+            <View style={styles.card}>
+              <DetailRow
+                icon="security"
+                label="Securitization"
+                value={displayData.securitization || 'N/A'}
+              />
+              <Divider />
+              <DetailRow
+                icon="file-document"
+                label="ASHV / DA / PTC"
+                value={displayData.ashvDaPtc || 'N/A'}
+              />
+            </View>
           </ScrollView>
         )}
 
